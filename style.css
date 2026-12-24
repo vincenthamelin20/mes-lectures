@@ -1,0 +1,112 @@
+:root {
+  color-scheme: light dark;
+  --fond: #e9edf1; --papier: #fbfcfd; --encre: #1a2436; --doux: #536074;
+  --trait: #c5cdd7; --bord: #7b8798; --accent: #1f4b8f; --sur-accent: #fff;
+  --surligneur: #ffe56b; --sur-surligneur: #1a2436; --etoile: #a86400; --danger: #a92525;
+  --livre: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #141a24; --papier: #1d2532; --encre: #e8ecf2; --doux: #a5b0c0;
+    --trait: #364255; --bord: #728097; --accent: #9dc0f7; --sur-accent: #101722;
+    --surligneur: #6a5a12; --sur-surligneur: #fff6cf; --etoile: #f2b84b; --danger: #ff9c94;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0 auto; max-width: 46rem;
+  padding: max(1.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(7rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: var(--fond); color: var(--encre);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+h1, h2, h3, p { margin: 0; }
+h1 { font: 700 2.1rem/1.1 var(--livre); letter-spacing: -.02em; }
+h2 { font: 700 1.4rem/1.25 var(--livre); text-wrap: balance; }
+.discret { color: var(--doux); font-size: .925rem; }
+.visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+input:not([type=radio]):not([type=file]), select, textarea {
+  width: 100%; min-height: 2.9rem; padding: .6rem .75rem;
+  background: var(--papier); border: 1px solid var(--bord); border-radius: 6px;
+}
+textarea { resize: vertical; display: block; }
+::placeholder { color: var(--doux); opacity: 1; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bouton {
+  min-height: 2.9rem; padding: .55rem 1rem; border: 1px solid var(--bord); border-radius: 6px;
+  background: var(--papier); font-weight: 600; cursor: pointer; touch-action: manipulation;
+}
+.bouton:hover { border-color: var(--encre); }
+.principal { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+.danger { color: var(--danger); border-color: currentColor; }
+
+.entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.entete .bouton { flex: none; }
+.outils { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.25rem 0 .5rem; }
+.recherche { flex: 1 1 16rem; }
+.tri { flex: 0 1 12rem; }
+
+.annee { margin: 1.75rem 0 .5rem; display: flex; justify-content: space-between; align-items: baseline; }
+.annee h2 { font-variant-numeric: tabular-nums; }
+.livres { list-style: none; margin: 0; padding: 0; background: var(--papier); border-radius: 8px; }
+.livres > li + li { border-top: 1px solid var(--trait); }
+summary {
+  display: grid; grid-template-columns: 1fr auto; gap: .1rem 1rem; padding: .9rem 1rem;
+  cursor: pointer; list-style: none; border-radius: 8px;
+}
+summary::-webkit-details-marker { display: none; }
+.titre { font: 700 1.15rem/1.3 var(--livre); overflow-wrap: anywhere; }
+.auteur { color: var(--doux); overflow-wrap: anywhere; }
+.etoiles { color: var(--etoile); letter-spacing: .06em; white-space: nowrap; }
+.date { color: var(--doux); font-size: .875rem; text-align: right; white-space: nowrap; }
+.contenu { padding: .1rem 1rem 1rem; display: grid; gap: 1rem; }
+.commentaire { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 65ch; }
+blockquote { margin: 0; font: 1.08rem/1.75 var(--livre); overflow-wrap: anywhere; }
+blockquote span {
+  white-space: pre-wrap; background: var(--surligneur); color: var(--sur-surligneur);
+  padding: .12em .3em; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.rangee { display: flex; flex-wrap: wrap; gap: .6rem; }
+.vide { padding: 3rem 0; display: grid; gap: .75rem; }
+.vide .rangee { margin-top: .5rem; }
+
+.barre {
+  position: fixed; inset: auto 0 0; display: flex; justify-content: center; gap: .6rem;
+  padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
+  background: var(--fond); border-top: 1px solid var(--trait);
+}
+.barre .bouton { flex: 0 1 14rem; }
+
+dialog {
+  width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow-y: auto; overscroll-behavior: contain;
+  padding: 1.25rem; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); color: var(--encre);
+}
+dialog::backdrop { background: rgb(10 15 25 / .55); }
+dialog > * + *, form > * + * { margin-top: 1rem; }
+.champ { display: block; font-weight: 600; }
+.champ input, .champ textarea { margin-top: .3rem; font-weight: 400; }
+fieldset { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+.erreur { color: var(--danger); font-weight: 600; }
+.erreur:empty, #donnees-message:empty { display: none; }
+.info { padding: .7rem .85rem; background: var(--papier); border-radius: 6px; }
+.choix-note { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
+.choix-note label { position: relative; }
+.choix-note input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choix-note span {
+  display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 .6rem;
+  border: 1px solid var(--bord); border-radius: 6px; background: var(--papier); font-weight: 600;
+}
+.choix-note input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
+.choix-note input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.citation { display: grid; gap: .3rem; margin: .3rem 0 .8rem; }
+.citation .bouton { justify-self: end; min-height: 2.75rem; }
+.actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; }
+.pile { display: grid; gap: .6rem; }
+.annonce {
+  position: fixed; left: 50%; bottom: calc(5.5rem + env(safe-area-inset-bottom)); translate: -50% 0;
+  width: max-content; max-width: calc(100% - 2rem); padding: .7rem 1rem; border-radius: 6px;
+  background: var(--encre); color: var(--fond); pointer-events: none;
+}
+.annonce:empty { display: none; }

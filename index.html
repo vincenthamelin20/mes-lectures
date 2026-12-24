@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes lectures</title>
+<meta name="description" content="Carnet de lecture personnel : livres, notes, commentaires et citations.">
+<meta name="theme-color" content="#e9edf1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141a24" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Mes lectures">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="entete">
+  <div>
+    <h1>Mes lectures</h1>
+    <p id="resume" class="discret"></p>
+  </div>
+  <button type="button" class="bouton" id="ouvrir-donnees">Mes données</button>
+</header>
+
+<main>
+  <div class="outils" id="outils">
+    <label class="recherche">
+      <span class="visuellement-cache">Rechercher un livre</span>
+      <input type="search" id="recherche" placeholder="Titre, auteur, commentaire, citation…" autocomplete="off">
+    </label>
+    <label class="tri">
+      <span class="visuellement-cache">Trier par</span>
+      <select id="tri">
+        <option value="date">Plus récents</option>
+        <option value="note">Mieux notés</option>
+        <option value="titre">Titre, de A à Z</option>
+        <option value="auteur">Auteur, de A à Z</option>
+      </select>
+    </label>
+  </div>
+  <p id="resultats" class="discret" role="status"></p>
+  <div id="liste"></div>
+  <section id="vide" class="vide" hidden>
+    <h2>Quel livre viens-tu de finir ?</h2>
+    <p>Ajoute-le à la main, ou pars d’une dictée enregistrée avec ton Plaud.</p>
+    <div class="rangee">
+      <button type="button" class="bouton principal" data-action="ajouter">Ajouter un livre</button>
+      <button type="button" class="bouton" data-action="plaud">Importer une dictée Plaud</button>
+    </div>
+  </section>
+</main>
+
+<div class="barre" id="barre">
+  <button type="button" class="bouton" data-action="plaud">Dictée Plaud</button>
+  <button type="button" class="bouton principal" data-action="ajouter">Ajouter un livre</button>
+</div>
+
+<dialog id="fiche" aria-labelledby="fiche-titre">
+  <form id="formulaire" novalidate>
+    <h2 id="fiche-titre">Ajouter un livre</h2>
+    <p id="fiche-info" class="info" hidden></p>
+    <label class="champ">Titre
+      <input id="f-titre" required maxlength="300" autocomplete="off" aria-describedby="erreur-titre">
+    </label>
+    <p id="erreur-titre" class="erreur" role="alert"></p>
+    <label class="champ">Auteur
+      <input id="f-auteur" maxlength="300" autocomplete="off" list="auteurs">
+    </label>
+    <datalist id="auteurs"></datalist>
+    <label class="champ">Date de fin
+      <input id="f-date" type="date">
+    </label>
+    <fieldset class="champ">
+      <legend>Note sur 5</legend>
+      <div class="choix-note" id="choix-note"></div>
+    </fieldset>
+    <label class="champ">Commentaire
+      <textarea id="f-commentaire" rows="5"></textarea>
+    </label>
+    <fieldset class="champ">
+      <legend>Citations</legend>
+      <div id="citations"></div>
+      <button type="button" class="bouton" id="ajouter-citation">Ajouter une citation</button>
+    </fieldset>
+    <div class="actions">
+      <button type="button" class="bouton" id="annuler">Annuler</button>
+      <button type="submit" class="bouton principal">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="plaud" aria-labelledby="plaud-titre">
+  <h2 id="plaud-titre">Importer une dictée Plaud</h2>
+  <p>Dans Plaud, exporte ou copie la transcription, puis colle-la ici. Tu vérifieras la fiche avant de l’enregistrer.</p>
+  <label class="champ">Texte de la transcription
+    <textarea id="plaud-texte" rows="8" placeholder="Titre : L’Étranger. Auteur : Albert Camus. Date de fin : 12 mars 2026. Note : 4 sur 5. Commentaire : … Citation : …"></textarea>
+  </label>
+  <label class="champ">Ou choisis le fichier texte exporté (TXT ou Markdown)
+    <input type="file" id="plaud-fichier" accept=".txt,.md,text/plain,text/markdown">
+  </label>
+  <p id="plaud-erreur" class="erreur" role="alert"></p>
+  <div class="actions">
+    <button type="button" class="bouton" data-fermer>Annuler</button>
+    <button type="button" class="bouton principal" id="plaud-analyser">Préparer la fiche</button>
+  </div>
+</dialog>
+
+<dialog id="donnees" aria-labelledby="donnees-titre">
+  <h2 id="donnees-titre">Mes données</h2>
+  <p>Tes livres sont enregistrés <strong>uniquement dans ce navigateur, sur cet appareil</strong>. Si tu effaces les données du navigateur ou perds l’appareil, seule une sauvegarde permet de les retrouver.</p>
+  <p id="derniere-sauvegarde" class="info"></p>
+  <div class="pile">
+    <button type="button" class="bouton principal" id="exporter-json">Exporter une sauvegarde complète</button>
+    <button type="button" class="bouton" id="exporter-csv">Exporter un tableau pour Excel</button>
+    <button type="button" class="bouton" id="importer">Restaurer une sauvegarde</button>
+    <input type="file" id="fichier-import" accept=".json,application/json" hidden>
+  </div>
+  <p id="donnees-message" role="status"></p>
+  <div class="actions"><button type="button" class="bouton" data-fermer>Fermer</button></div>
+</dialog>
+
+<dialog id="confirmation" aria-labelledby="confirmation-texte">
+  <h2 id="confirmation-texte"></h2>
+  <p id="confirmation-detail"></p>
+  <div class="actions">
+    <button type="button" class="bouton" id="confirmation-non"></button>
+    <button type="button" class="bouton danger" id="confirmation-oui"></button>
+  </div>
+</dialog>
+
+<div id="annonce" class="annonce" role="status"></div>
+<noscript><p>Ce site a besoin de JavaScript pour fonctionner.</p></noscript>
+<script src="plaud.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

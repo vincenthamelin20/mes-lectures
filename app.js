@@ -1,0 +1,383 @@
+(function () {
+  'use strict';
+  const CLE = 'mes-lectures.livres';
+  const CLE_SAUVEGARDE = 'mes-lectures.derniere-sauvegarde';
+  const $ = (id) => document.getElementById(id);
+  const normal = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").replace(/œ/gi, 'oe').toLowerCase();
+  const compare = new Intl.Collator('fr', { sensitivity: 'base', numeric: true }).compare;
+  const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+  const nouvelId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+  function element(nom, classe, texte) {
+    const e = document.createElement(nom);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+  function aujourdhui() {
+    const d = new Date();
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  }
+  function dateFr(iso, options = { day: 'numeric', month: 'short', year: 'numeric' }) {
+    return new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', options);
+  }
+
+  /* ---------- Données ---------- */
+  function valider(b) {
+    if (!b || typeof b !== 'object' || typeof b.titre !== 'string' || !b.titre.trim()) return null;
+    const texte = (v) => typeof v === 'string' ? v : '';
+    const date = texte(b.date);
+    const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(new Date(date + 'T12:00:00'));
+    return {
+      id: texte(b.id), titre: b.titre.trim(), auteur: texte(b.auteur).trim(),
+      date: dateOk ? date : '',
+      note: Number.isInteger(b.note) && b.note >= 0 && b.note <= 5 ? b.note : null,
+      commentaire: texte(b.commentaire),
+      citations: Array.isArray(b.citations) ? b.citations.filter((c) => typeof c === 'string' && c.trim()) : [],
+      modifie: isNaN(Date.parse(texte(b.modifie))) ? '' : b.modifie
+    };
+  }
+
+  function lire() {
+    let brut = null;
+    try { brut = localStorage.getItem(CLE); } catch { return []; }
+    if (!brut) return [];
+    try {
+      const liste = JSON.parse(brut);
+      if (!Array.isArray(liste)) throw new Error('format');
+      return liste.map(valider).filter(Boolean);
+    } catch {
+      // Données illisibles : on garde une copie avant toute nouvelle écriture.
+      try { localStorage.setItem(CLE + '.illisible', brut); } catch { /* plus de place */ }
+      return [];
+    }
+  }
+
+  let livres = lire();
+
+  function ecrire(liste) {
+    try {
+      localStorage.setItem(CLE, JSON.stringify(liste));
+    } catch {
+      return false;
+    }
+    livres = liste;
+    return true;
+  }
+  const ECHEC = 'Enregistrement impossible : le navigateur refuse de stocker les données (navigation privée ou mémoire pleine).';
+
+  /* ---------- Liste ---------- */
+  const ouverts = new Set();
+
+  function carte(b) {
+    const li = element('li');
+    const details = element('details');
+    details.open = ouverts.has(b.id);
+    details.addEventListener('toggle', () => details.open ? ouverts.add(b.id) : ouverts.delete(b.id));
+    const s = element('summary');
+    s.append(element('span', 'titre', b.titre));
+    const etoiles = element('span', 'etoiles', b.note === null ? '' : '★'.repeat(b.note) + '☆'.repeat(5 - b.note));
+    if (b.note !== null) { etoiles.setAttribute('role', 'img'); etoiles.setAttribute('aria-label', `${b.note} sur 5`); }
+    s.append(etoiles, element('span', 'auteur', b.auteur || 'Auteur non renseigné'), element('span', 'date', b.date ? dateFr(b.date) : ''));
+    const c = element('div', 'contenu');
+    if (b.commentaire) c.append(element('p', 'commentaire', b.commentaire));
+    b.citations.forEach((q) => {
+      const bq = element('blockquote');
+      bq.append(element('span', '', `« ${q} »`));
+      c.append(bq);
+    });
+    if (!b.commentaire && !b.citations.length) c.append(element('p', 'discret', 'Pas encore de commentaire ni de citation.'));
+    const r = element('div', 'rangee');
+    const modifier = element('button', 'bouton', 'Modifier');
+    const supprimer = element('button', 'bouton danger', 'Supprimer');
+    modifier.type = supprimer.type = 'button';
+    modifier.setAttribute('aria-label', `Modifier ${b.titre}`);
+    supprimer.setAttribute('aria-label', `Supprimer ${b.titre}`);
+    modifier.onclick = () => ouvrirFiche(b, b.id);
+    supprimer.onclick = () => supprimerLivre(b);
+    r.append(modifier, supprimer);
+    c.append(r);
+    details.append(s, c);
+    li.append(details);
+    return li;
+  }
+
+  function afficher() {
+    const mots = normal($('recherche').value).split(/\s+/).filter(Boolean);
+    const tri = $('tri').value;
+    const trouves = livres.filter((b) => {
+      const texte = normal([b.titre, b.auteur, b.commentaire, ...b.citations].join(' '));
+      return mots.every((m) => texte.includes(m));
+    });
+    const parDate = (a, b) => b.date.localeCompare(a.date) || compare(a.titre, b.titre);
+    trouves.sort({
+      date: parDate,
+      note: (a, b) => (b.note ?? -1) - (a.note ?? -1) || parDate(a, b),
+      titre: (a, b) => compare(a.titre, b.titre),
+      auteur: (a, b) => !a.auteur - !b.auteur || compare(a.auteur, b.auteur) || compare(a.titre, b.titre)
+    }[tri]);
+
+    const vide = livres.length === 0;
+    $('vide').hidden = !vide;
+    $('outils').hidden = $('barre').hidden = vide;
+    $('resume').textContent = vide ? 'Ton carnet de lecture' : pluriel(livres.length, 'livre');
+    $('resultats').textContent = !mots.length ? '' : trouves.length ? `${pluriel(trouves.length, 'livre')} pour cette recherche` : 'Aucun livre ne correspond. Essaie un seul mot du titre ou du nom de l’auteur.';
+
+    const groupes = new Map();
+    trouves.forEach((b) => {
+      const g = tri === 'date' ? (b.date.slice(0, 4) || 'Sans date') : '';
+      if (!groupes.has(g)) groupes.set(g, []);
+      groupes.get(g).push(b);
+    });
+    const morceaux = [];
+    groupes.forEach((liste, g) => {
+      if (g) {
+        const entete = element('div', 'annee');
+        entete.append(element('h2', '', g), element('span', 'discret', pluriel(liste.length, 'livre')));
+        morceaux.push(entete);
+      }
+      const ul = element('ul', 'livres');
+      ul.append(...liste.map(carte));
+      morceaux.push(ul);
+    });
+    $('liste').replaceChildren(...morceaux);
+    $('auteurs').replaceChildren(...[...new Set(livres.map((b) => b.auteur).filter(Boolean))].sort(compare).map((a) => {
+      const o = element('option'); o.value = a; return o;
+    }));
+  }
+
+  let minuterie;
+  function annoncer(texte) {
+    clearTimeout(minuterie);
+    $('annonce').textContent = texte;
+    minuterie = setTimeout(() => { $('annonce').textContent = ''; }, 4000);
+  }
+
+  function confirmer(question, detail, oui, non) {
+    const d = $('confirmation');
+    $('confirmation-texte').textContent = question;
+    $('confirmation-detail').textContent = detail;
+    $('confirmation-oui').textContent = oui;
+    $('confirmation-non').textContent = non;
+    d.returnValue = '';
+    d.showModal();
+    return new Promise((fin) => d.addEventListener('close', () => fin(d.returnValue === 'oui'), { once: true }));
+  }
+  $('confirmation-oui').onclick = () => $('confirmation').close('oui');
+  $('confirmation-non').onclick = () => $('confirmation').close('');
+
+  async function supprimerLivre(b) {
+    if (!await confirmer(`Supprimer « ${b.titre} » ?`, 'Le commentaire et les citations seront aussi effacés.', 'Supprimer', 'Garder')) return;
+    if (!ecrire(livres.filter((x) => x.id !== b.id))) { annoncer(ECHEC); return; }
+    afficher();
+    annoncer('Livre supprimé');
+  }
+
+  /* ---------- Fiche ---------- */
+  let idEdite = null;
+  let etatInitial = '';
+
+  ['', 0, 1, 2, 3, 4, 5].forEach((n) => {
+    const l = element('label');
+    const i = element('input');
+    i.type = 'radio'; i.name = 'note'; i.value = String(n);
+    l.append(i, element('span', '', n === '' ? 'Aucune' : String(n)));
+    $('choix-note').append(l);
+  });
+
+  function ajouterCitation(texte = '') {
+    const bloc = element('div', 'citation');
+    const zone = element('textarea');
+    zone.rows = 3; zone.value = texte;
+    zone.setAttribute('aria-label', 'Citation');
+    const retirer = element('button', 'bouton', 'Retirer');
+    retirer.type = 'button';
+    retirer.setAttribute('aria-label', 'Retirer cette citation');
+    retirer.onclick = () => { bloc.remove(); $('ajouter-citation').focus(); };
+    bloc.append(zone, retirer);
+    $('citations').append(bloc);
+    return zone;
+  }
+  $('ajouter-citation').onclick = () => ajouterCitation().focus();
+
+  function lireFiche() {
+    const note = document.querySelector('input[name=note]:checked').value;
+    return {
+      titre: $('f-titre').value.trim(), auteur: $('f-auteur').value.trim(), date: $('f-date').value,
+      note: note === '' ? null : Number(note), commentaire: $('f-commentaire').value.trim(),
+      citations: [...document.querySelectorAll('#citations textarea')].map((t) => t.value.trim()).filter(Boolean)
+    };
+  }
+
+  function ouvrirFiche(b, id = null, info = '') {
+    idEdite = id;
+    $('fiche-titre').textContent = id ? 'Modifier le livre' : 'Ajouter un livre';
+    $('fiche-info').textContent = info;
+    $('fiche-info').hidden = !info;
+    $('erreur-titre').textContent = '';
+    $('f-titre').value = b.titre; $('f-auteur').value = b.auteur; $('f-date').value = b.date;
+    $('f-commentaire').value = b.commentaire;
+    document.querySelector(`input[name=note][value="${b.note ?? ''}"]`).checked = true;
+    $('citations').replaceChildren();
+    b.citations.forEach((c) => ajouterCitation(c));
+    // Une fiche venue de Plaud contient déjà du texte à ne pas perdre.
+    etatInitial = info ? '' : JSON.stringify(lireFiche());
+    $('fiche').showModal();
+    $('fiche').scrollTop = 0;
+  }
+  const nouveau = () => ouvrirFiche({ titre: '', auteur: '', date: aujourdhui(), note: null, commentaire: '', citations: [] });
+
+  async function quitterFiche() {
+    if (JSON.stringify(lireFiche()) !== etatInitial &&
+      !await confirmer('Quitter sans enregistrer ?', 'Ce que tu viens d’écrire sera perdu.', 'Quitter', 'Continuer la fiche')) return;
+    $('fiche').close();
+  }
+  $('annuler').onclick = quitterFiche;
+  $('fiche').addEventListener('cancel', (e) => { if (e.target === $('fiche')) { e.preventDefault(); quitterFiche(); } });
+
+  $('formulaire').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const b = lireFiche();
+    if (!b.titre) {
+      $('erreur-titre').textContent = 'Indique le titre du livre pour l’enregistrer.';
+      $('f-titre').focus();
+      return;
+    }
+    const id = idEdite || nouvelId();
+    const complet = { id, ...b, modifie: new Date().toISOString() };
+    const existe = livres.some((x) => x.id === id);
+    if (!ecrire(existe ? livres.map((x) => x.id === id ? complet : x) : [...livres, complet])) {
+      $('erreur-titre').textContent = ECHEC;
+      $('erreur-titre').scrollIntoView({ block: 'center' });
+      return;
+    }
+    navigator.storage?.persist?.().catch(() => {});
+    $('fiche').close();
+    if (!idEdite) $('recherche').value = '';
+    afficher();
+    annoncer(idEdite ? 'Modifications enregistrées' : 'Livre ajouté');
+  });
+
+  /* ---------- Plaud ---------- */
+  function ouvrirPlaud(texte = '') {
+    $('plaud-texte').value = texte;
+    $('plaud-fichier').value = '';
+    $('plaud-erreur').textContent = '';
+    $('plaud').showModal();
+  }
+  $('plaud-fichier').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $('plaud-erreur').textContent = '';
+    try { $('plaud-texte').value = await f.text(); }
+    catch { $('plaud-erreur').textContent = 'Ce fichier n’a pas pu être lu. Copie plutôt le texte depuis Plaud.'; }
+  };
+  $('plaud-analyser').onclick = () => {
+    const texte = $('plaud-texte').value;
+    if (!texte.trim()) {
+      $('plaud-erreur').textContent = 'Colle d’abord la transcription, ou choisis un fichier.';
+      return;
+    }
+    const { livre, reconnu, suite } = window.Plaud.analyser(texte);
+    let info = reconnu ? 'Fiche préparée depuis ta dictée. Vérifie-la avant d’enregistrer.'
+      : 'Aucun repère (« Titre », « Auteur »…) n’a été trouvé : tout le texte est dans le commentaire.';
+    if (suite) {
+      info += ' La dictée contient un autre livre : son texte est à la fin du commentaire, à déplacer dans une autre fiche.';
+      livre.commentaire = [livre.commentaire, suite].filter(Boolean).join('\n\n');
+    }
+    $('plaud').close();
+    ouvrirFiche(livre, null, info);
+  };
+
+  /* ---------- Export et import ---------- */
+  function montrerSauvegarde() {
+    let quand = null;
+    try { quand = localStorage.getItem(CLE_SAUVEGARDE); } catch { /* stockage bloqué */ }
+    $('derniere-sauvegarde').textContent = quand
+      ? `Dernière sauvegarde complète : ${new Date(quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+      : 'Tu n’as pas encore fait de sauvegarde complète.';
+  }
+
+  async function livrer(nom, type, contenu) {
+    const blob = new Blob([contenu], { type });
+    // Dans une application installée sur iPhone, le partage est plus fiable que le téléchargement.
+    if (navigator.standalone && navigator.canShare) {
+      const fichier = new File([blob], nom, { type });
+      if (navigator.canShare({ files: [fichier] })) {
+        try { await navigator.share({ files: [fichier] }); return true; }
+        catch (e) { if (e.name === 'AbortError') return false; }
+      }
+    }
+    const a = element('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nom;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    return true;
+  }
+
+  $('exporter-json').onclick = async () => {
+    if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucun livre à exporter.'; return; }
+    const n = livres.length;
+    const contenu = JSON.stringify({ application: 'mes-lectures', version: 1, exporte: new Date().toISOString(), livres }, null, 2);
+    if (!await livrer(`mes-lectures-${aujourdhui()}.json`, 'application/json', contenu)) return;
+    try { localStorage.setItem(CLE_SAUVEGARDE, new Date().toISOString()); } catch { /* sans gravité */ }
+    montrerSauvegarde();
+    $('donnees-message').textContent = `${pluriel(n, 'livre')} dans le fichier. Range-le hors de cet appareil.`;
+  };
+
+  $('exporter-csv').onclick = async () => {
+    if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucun livre à exporter.'; return; }
+    // L'apostrophe empêche Excel d'exécuter un texte comme une formule.
+    const cellule = (v) => `"${String(v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
+    const lignes = [['Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Commentaire', 'Citations'],
+      ...livres.map((b) => [b.titre, b.auteur, b.date, b.note ?? '', b.commentaire, b.citations.join('\n\n')])];
+    if (await livrer(`mes-lectures-${aujourdhui()}.csv`, 'text/csv', '\uFEFF' + lignes.map((l) => l.map(cellule).join(';')).join('\r\n'))) {
+      $('donnees-message').textContent = 'Tableau exporté. Il sert à la lecture : pour restaurer tes livres, il faut la sauvegarde complète.';
+    }
+  };
+
+  $('importer').onclick = () => $('fichier-import').click();
+  $('fichier-import').onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    let recus;
+    try {
+      const d = JSON.parse(await f.text());
+      recus = Array.isArray(d) ? d : d.livres;
+      if (!Array.isArray(recus)) throw new Error('format');
+    } catch {
+      $('donnees-message').textContent = 'Ce fichier n’est pas une sauvegarde de Mes lectures. Choisis un fichier dont le nom finit par .json.';
+      return;
+    }
+    const liste = [...livres];
+    let ajoutes = 0, maj = 0, inchanges = 0, refuses = 0;
+    const empreinte = (b) => normal([b.titre, b.auteur, b.date].join('|'));
+    recus.forEach((r) => {
+      const b = valider(r);
+      if (!b) { refuses++; return; }
+      const i = liste.findIndex((x) => b.id ? x.id === b.id : empreinte(x) === empreinte(b));
+      if (i < 0) { liste.push({ ...b, id: b.id || nouvelId(), modifie: b.modifie || new Date().toISOString() }); ajoutes++; }
+      else if (b.id && Date.parse(b.modifie) > (Date.parse(liste[i].modifie) || 0)) { liste[i] = b; maj++; }
+      else inchanges++;
+    });
+    if (!ecrire(liste)) { $('donnees-message').textContent = ECHEC; return; }
+    afficher();
+    $('donnees-message').textContent = `Import terminé. Ajoutés : ${ajoutes}. Mis à jour : ${maj}. Déjà présents : ${inchanges}.` + (refuses ? ` Ignorés car sans titre : ${refuses}.` : '');
+  };
+
+  /* ---------- Branchements ---------- */
+  document.querySelectorAll('[data-action=ajouter]').forEach((b) => { b.onclick = nouveau; });
+  document.querySelectorAll('[data-action=plaud]').forEach((b) => { b.onclick = () => ouvrirPlaud(); });
+  document.querySelectorAll('[data-fermer]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
+  $('ouvrir-donnees').onclick = () => { $('donnees-message').textContent = ''; montrerSauvegarde(); $('donnees').showModal(); };
+  $('recherche').oninput = afficher;
+  $('tri').onchange = afficher;
+  window.addEventListener('storage', (e) => { if (e.key === CLE || e.key === null) { livres = lire(); afficher(); } });
+
+  afficher();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();

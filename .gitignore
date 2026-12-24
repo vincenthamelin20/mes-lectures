@@ -1,0 +1,4 @@
+mes-lectures-*.json
+mes-lectures-*.csv
+.DS_Store
+node_modules/
