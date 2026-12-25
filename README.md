@@ -1,14 +1,16 @@
-# Mes lectures
+# Ex Libris
 
 Un carnet de lecture en français : titre, auteur, date de fin, note sur 5, commentaire et citations.
 
 ## Où sont mes données ?
 
-Les livres sont enregistrés **dans le navigateur de l'appareil utilisé**, jamais dans ce dépôt GitHub. Le téléphone et l'ordinateur ont donc chacun leur propre carnet.
+Une copie complète reste **dans le navigateur de chaque appareil**, jamais dans ce dépôt GitHub. Une fois connecté dans le menu **•••**, le carnet est aussi enregistré dans une **base privée Supabase**, qui le partage entre tes appareils. Sans connexion, le carnet reste utilisable et se met à jour au retour du réseau.
 
-- **Sauvegarder** : *Mes données* → *Exporter une sauvegarde complète* (fichier `.json`).
-- **Restaurer, ou passer sur un autre appareil** : *Mes données* → *Restaurer une sauvegarde*.
-- **Ouvrir dans Excel** : *Mes données* → *Exporter un tableau pour Excel* (fichier `.csv`).
+Si le projet Supabase est en pause, ouvre-le sur supabase.com et clique sur *Resume project*. Tes appareils gardent leur copie en attendant.
+
+- **Sauvegarder** : menu **•••** → *Exporter une sauvegarde complète* (fichier `.json`).
+- **Restaurer, ou passer sur un autre appareil** : menu **•••** → *Restaurer une sauvegarde*.
+- **Ouvrir dans Excel** : menu **•••** → *Exporter un tableau pour Excel* (fichier `.csv`).
 
 Ne dépose jamais tes sauvegardes dans ce dépôt : s'il est public, tout le monde pourrait les lire.
 

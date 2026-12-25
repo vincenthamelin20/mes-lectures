@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const CLE = 'mes-lectures.livres';
+  const CLE_SUPPRIMES = 'mes-lectures.supprimes';
   const CLE_SAUVEGARDE = 'mes-lectures.derniere-sauvegarde';
   const $ = (id) => document.getElementById(id);
   const normal = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").replace(/œ/gi, 'oe').toLowerCase();
@@ -35,7 +36,7 @@
       commentaire: texte(b.commentaire),
       journal: (Array.isArray(b.journal) ? b.journal : [])
         .filter(n => n && texte(n.id) && texte(n.texte).trim() && !isNaN(Date.parse(texte(n.date))))
-        .map(n => ({id: n.id, texte: n.texte, page: texte(n.page), date: n.date})),
+        .map(n => ({id: n.id, texte: n.texte, page: texte(n.page), date: n.date, modifie: isNaN(Date.parse(texte(n.modifie))) ? '' : n.modifie})),
       citations: Array.isArray(b.citations) ? b.citations.filter((c) => typeof c === 'string' && c.trim()) : [],
       modifie: isNaN(Date.parse(texte(b.modifie))) ? '' : b.modifie
     };
@@ -58,15 +59,40 @@
 
   let livres = lire();
 
-  function ecrire(liste) {
+  function ecrire(liste, envoyer = true) {
     try {
       localStorage.setItem(CLE, JSON.stringify(liste));
     } catch {
       return false;
     }
     livres = liste;
+    if (envoyer) sync.bientot();
     return true;
   }
+  // Toujours plus récent que la version remplacée, même si l'horloge de l'appareil retarde.
+  const maintenantApres = (avant) => new Date(Math.max(Date.now(), (Date.parse(avant) || 0) + 1)).toISOString();
+
+  // Trace des suppressions, pour les transmettre aux autres appareils : { livres: {id: ms}, notes: {id: ms} }
+  function lireMorts() {
+    let m = null;
+    try { m = JSON.parse(localStorage.getItem(CLE_SUPPRIMES)); } catch { /* illisible : on repart de zéro */ }
+    return { livres: { ...m?.livres }, notes: { ...m?.notes } };
+  }
+  function ecrireMorts(m) {
+    try { localStorage.setItem(CLE_SUPPRIMES, JSON.stringify(m)); return true; } catch { return false; }
+  }
+
+  const sync = window.Sync.creer({
+    lire: () => { livres = lire(); return { livres, morts: lireMorts() }; },
+    ecrire: (f) => {
+      const avant = JSON.stringify(livres);
+      const liste = f.livres.map(valider).filter(Boolean);
+      if (!ecrireMorts(f.morts) || !ecrire(liste, false)) return false;
+      if (JSON.stringify(liste) !== avant) afficher();
+      return true;
+    },
+    surEtat: montrerSync
+  });
   const ECHEC = 'Enregistrement impossible : le navigateur refuse de stocker les données (navigation privée ou mémoire pleine).';
 
   /* ---------- Liste ---------- */
@@ -102,10 +128,14 @@
     c.append(ajouter);
     for (const n of b.journal) {
       const entree = element('article', 'entree');
-      entree.append(element('p', 'discret', horodatage(n)), element('p', 'commentaire', n.texte));
+      entree.append(element('p', 'discret', horodatage(n)), element('p', 'commentaire', n.texte), actionsNote(b, n));
       c.append(entree);
     }
-    if (b.commentaire) c.append(element('p', 'discret', 'Note antérieure · sans date'), element('p', 'commentaire', b.commentaire));
+    if (b.commentaire) {
+      const entree = element('article', 'entree');
+      entree.append(element('p', 'discret', 'Note antérieure · sans date'), element('p', 'commentaire', b.commentaire), actionsNote(b, null));
+      c.append(entree);
+    }
     b.citations.forEach((q) => {
       const bq = element('blockquote');
       bq.append(element('span', '', `« ${q} »`));
@@ -192,11 +222,83 @@
   $('confirmation-non').onclick = () => $('confirmation').close('');
 
   async function supprimerLivre(b) {
-    if (!await confirmer(`Supprimer « ${b.titre} » ?`, 'Les notes et les citations seront aussi effacés.', 'Supprimer', 'Garder')) return;
-    if (!ecrire(livres.filter((x) => x.id !== b.id))) { annoncer(ECHEC); return; }
+    if (!await confirmer(`Supprimer « ${b.titre} » ?`, 'Les notes et les citations seront aussi effacées, sur tous tes appareils synchronisés.', 'Supprimer', 'Garder')) return;
+    const actuel = livres.find((x) => x.id === b.id);
+    if (!actuel) return;
+    const morts = lireMorts();
+    morts.livres[b.id] = Date.parse(maintenantApres(actuel.modifie));
+    if (!ecrireMorts(morts) || !ecrire(livres.filter((x) => x.id !== b.id))) { annoncer(ECHEC); return; }
     afficher();
-    annoncer('Livre supprimé');
+    annoncer('Lecture supprimée');
   }
+
+  /* ---------- Notes enregistrées ---------- */
+  // Une note vaut null quand il s'agit de l'ancien commentaire sans date.
+  let noteEditee = null;
+
+  function actionsNote(b, n) {
+    const rang = element('div', 'actions-note');
+    [['Modifier', () => ouvrirNote(b, n)], ['Supprimer', () => supprimerNote(b, n)]].forEach(([mot, action]) => {
+      const bouton = element('button', 'lien', mot);
+      bouton.type = 'button';
+      bouton.setAttribute('aria-label', `${mot} la note ${n ? 'du ' + horodatage(n) : 'sans date'}`);
+      bouton.onclick = action;
+      rang.append(bouton);
+    });
+    return rang;
+  }
+
+  function ouvrirNote(b, n) {
+    noteEditee = { livre: b.id, note: n?.id ?? null, texte: n ? n.texte : b.commentaire, page: n?.page ?? '' };
+    $('n-texte').value = noteEditee.texte;
+    $('n-page').value = noteEditee.page;
+    $('n-page').closest('label').hidden = !n;
+    $('n-erreur').textContent = '';
+    $('edition-note').showModal();
+  }
+
+  // Applique un changement à une seule note, sur la version actuelle de la lecture.
+  function changerNote(idLivre, idNote, changement) {
+    const actuel = livres.find((x) => x.id === idLivre);
+    if (!actuel || (idNote && !actuel.journal.some((n) => n.id === idNote))) return 'Cette note a été supprimée sur un autre appareil. Copie ton texte avant de fermer.';
+    const morts = lireMorts();
+    let nouveauLivre;
+    if (!idNote) {
+      nouveauLivre = { ...actuel, commentaire: changement ? changement.texte : '', modifie: maintenantApres(actuel.modifie) };
+    } else {
+      const n = actuel.journal.find((x) => x.id === idNote);
+      const modifie = maintenantApres(n.modifie || n.date);
+      if (!changement) morts.notes[idNote] = Date.parse(modifie);
+      nouveauLivre = { ...actuel, journal: changement
+        ? actuel.journal.map((x) => x.id === idNote ? { ...x, ...changement, modifie } : x)
+        : actuel.journal.filter((x) => x.id !== idNote) };
+    }
+    if (!ecrireMorts(morts) || !ecrire(livres.map((x) => x.id === idLivre ? nouveauLivre : x))) return ECHEC;
+    afficher();
+    return '';
+  }
+
+  async function supprimerNote(b, n) {
+    if (!await confirmer('Supprimer cette note ?', 'Elle sera effacée sur tous tes appareils synchronisés.', 'Supprimer', 'Garder')) return;
+    annoncer(changerNote(b.id, n?.id ?? null, null) || 'Note supprimée');
+  }
+
+  $('form-note').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const texte = $('n-texte').value.trim();
+    if (!texte) { $('n-erreur').textContent = 'La note est vide. Écris quelque chose, ou annule puis supprime-la.'; return; }
+    const erreur = changerNote(noteEditee.livre, noteEditee.note, { texte, page: $('n-page').value.trim() });
+    if (erreur) { $('n-erreur').textContent = erreur; return; }
+    $('edition-note').close();
+    annoncer('Note modifiée');
+  });
+  async function quitterNote() {
+    if (($('n-texte').value !== noteEditee.texte || $('n-page').value !== noteEditee.page) &&
+      !await confirmer('Quitter sans enregistrer ?', 'Ta modification sera perdue.', 'Quitter', 'Continuer')) return;
+    $('edition-note').close();
+  }
+  $('n-annuler').onclick = quitterNote;
+  $('edition-note').addEventListener('cancel', (e) => { if (e.target === $('edition-note')) { e.preventDefault(); quitterNote(); } });
 
   /* ---------- Fiche ---------- */
   let idEdite = null;
@@ -285,8 +387,8 @@
       return;
     }
     const journal = [...(avant?.journal || [])];
-    const modifie = new Date().toISOString();
-    if (entree) journal.unshift({id: nouvelId(), texte: entree, date: modifie, page});
+    const modifie = maintenantApres(avant?.modifie);
+    if (entree) journal.unshift({id: nouvelId(), texte: entree, date: new Date().toISOString(), page, modifie: ''});
     const complet = {id, ...fiche, journal, commentaire: avant?.commentaire || '', modifie};
     const existe = livres.some((x) => x.id === id);
     if (!ecrire(existe ? livres.map((x) => x.id === id ? complet : x) : [...livres, complet])) {
@@ -339,7 +441,45 @@
     $('derniere-sauvegarde').textContent = quand
       ? `Dernière sauvegarde complète : ${new Date(quand).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.`
       : 'Tu n’as pas encore fait de sauvegarde complète.';
+    rappelerSauvegarde();
   }
+
+  function rappelerSauvegarde() {
+    let quand = null;
+    try { quand = localStorage.getItem(CLE_SAUVEGARDE); } catch { /* stockage bloqué */ }
+    const depuis = Date.parse(quand) || Math.min(...livres.map((b) => Date.parse(b.modifie) || Date.now()));
+    $('rappel').hidden = !livres.length || Date.now() - depuis < 30 * 86400000;
+  }
+
+  /* ---------- Synchronisation ---------- */
+  function montrerSync({ code, message, quand, email }) {
+    const connecte = code !== 'deconnecte';
+    const heure = quand ? quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    $('etat-sync').textContent = { 'a-jour': 'Synchronisé', 'en-cours': heure ? 'Synchronisé' : 'Synchronisation…', erreur: 'Synchronisation en attente' }[code] || (message ? 'Reconnexion nécessaire' : 'Sur cet appareil seulement');
+    $('sync-connexion').hidden = connecte;
+    $('sync-compte').hidden = !connecte;
+    $('sync-email').textContent = email;
+    $('ou-donnees').textContent = connecte
+      ? 'Tes lectures sont enregistrées sur cet appareil et dans ta base privée. Une copie complète reste ici, même sans connexion.'
+      : 'Tes lectures sont enregistrées uniquement dans ce navigateur, sur cet appareil. Connecte-toi pour les retrouver partout.';
+    $('sync-detail').textContent = message || (code === 'en-cours' ? 'Synchronisation en cours…' : heure ? `Dernière synchronisation à ${heure}.` : '');
+  }
+
+  $('sync-connexion').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('s-email').value.trim(), motDePasse = $('s-mdp').value;
+    if (!email || !motDePasse) { $('sync-erreur').textContent = 'Saisis ton adresse e-mail et ton mot de passe.'; return; }
+    $('sync-erreur').textContent = '';
+    $('s-connecter').disabled = true;
+    try {
+      if (await sync.connecter(email, motDePasse, () => confirmer('Changer de compte ?', 'Ce carnet était relié à un autre compte. Les lectures de cet appareil seront ajoutées au nouveau.', 'Changer de compte', 'Annuler'))) $('s-mdp').value = '';
+    } catch (err) { $('sync-erreur').textContent = err.message; }
+    finally { $('s-connecter').disabled = false; }
+  });
+  $('sync-maintenant').onclick = () => sync.synchroniser();
+  $('sync-quitter').onclick = async () => {
+    if (await confirmer('Se déconnecter ?', 'Tes lectures restent sur cet appareil, mais ne seront plus synchronisées.', 'Se déconnecter', 'Rester connecté')) sync.deconnecter();
+  };
 
   async function livrer(nom, type, contenu) {
     const blob = new Blob([contenu], { type });
@@ -375,8 +515,8 @@
     if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucun livre à exporter.'; return; }
     // L'apostrophe empêche Excel d'exécuter un texte comme une formule.
     const cellule = (v) => `"${String(v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
-    const lignes = [['Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Notes', 'Citations'],
-      ...livres.map((b) => [b.titre, b.auteur, b.date, b.note ?? '', [...b.journal.map(n => horodatage(n) + ' — ' + n.texte), b.commentaire].filter(Boolean).join('\n\n'), b.citations.join('\n\n')])];
+    const lignes = [['Support', 'Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Notes', 'Citations'],
+      ...livres.map((b) => [b.support, b.titre, b.auteur, b.date, b.note ?? '', [...b.journal.map(n => horodatage(n) + ' — ' + n.texte), b.commentaire].filter(Boolean).join('\n\n'), b.citations.join('\n\n')])];
     if (await livrer(`mes-lectures-${aujourdhui()}.csv`, 'text/csv', '\uFEFF' + lignes.map((l) => l.map(cellule).join(';')).join('\r\n'))) {
       $('donnees-message').textContent = 'Tableau exporté. Il sert à la lecture : pour restaurer tes livres, il faut la sauvegarde complète.';
     }
@@ -397,13 +537,17 @@
       return;
     }
     const liste = [...livres];
+    const morts = lireMorts();
+    // Restaurer volontairement un élément supprimé doit l'emporter sur sa suppression.
+    const ranimer = (t, mort) => mort === undefined ? t : new Date(Math.max(Date.now(), mort + 1)).toISOString();
     let ajoutes = 0, maj = 0, inchanges = 0, refuses = 0;
     const empreinte = (b) => normal([b.titre, b.auteur, b.date].join('|'));
     recus.forEach((r) => {
       const b = valider(r);
       if (!b) { refuses++; return; }
+      b.journal = b.journal.map((n) => ({ ...n, modifie: ranimer(n.modifie, morts.notes[n.id]) }));
       const i = liste.findIndex((x) => b.id ? x.id === b.id : empreinte(x) === empreinte(b));
-      if (i < 0) { liste.push({ ...b, id: b.id || nouvelId(), modifie: b.modifie || new Date().toISOString() }); ajoutes++; }
+      if (i < 0) { liste.push({ ...b, id: b.id || nouvelId(), modifie: ranimer(b.modifie || new Date().toISOString(), morts.livres[b.id]) }); ajoutes++; }
       else {
         const actuel = liste[i];
         const recent = b.id && Date.parse(b.modifie) > (Date.parse(actuel.modifie) || 0);
@@ -424,11 +568,14 @@
   document.querySelectorAll('[data-action=ajouter]').forEach((b) => { b.onclick = nouveau; });
   document.querySelectorAll('[data-action=plaud]').forEach((b) => { b.onclick = () => ouvrirPlaud(); });
   document.querySelectorAll('[data-fermer]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
-  $('ouvrir-donnees').onclick = () => { $('donnees-message').textContent = ''; montrerSauvegarde(); $('donnees').showModal(); };
+  const ouvrirDonnees = () => { $('donnees-message').textContent = ''; montrerSauvegarde(); $('donnees').showModal(); };
+  $('ouvrir-donnees').onclick = $('rappel').onclick = ouvrirDonnees;
   $('recherche').oninput = afficher;
   $('tri').onchange = afficher;
   window.addEventListener('storage', (e) => { if (e.key === CLE || e.key === null) { livres = lire(); afficher(); } });
 
   afficher();
+  rappelerSauvegarde();
+  sync.synchroniser();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -17,10 +17,12 @@
 <header class="entete">
   <div>
     <div class="ex">EX LIBRIS</div><h1>Mes lectures</h1>
-    <p id="resume" class="discret"></p>
+    <p class="discret"><span id="resume"></span> · <span id="etat-sync" role="status">Sur cet appareil seulement</span></p>
   </div>
   <button type="button" class="bouton" id="ouvrir-donnees"><span class="visuellement-cache">Mes données</span>•••</button>
 </header>
+
+<button type="button" class="info rappel" id="rappel" hidden>Pense à faire une sauvegarde de ton carnet. <strong>Sauvegarder</strong></button>
 
 <main>
   <div class="outils" id="outils">
@@ -116,10 +118,7 @@
   <h2 id="plaud-titre">Importer une dictée Plaud</h2>
   <p>Dans Plaud, exporte ou copie la transcription, puis colle-la ici. Tu vérifieras la fiche avant de l’enregistrer.</p>
   <label class="champ">Texte de la transcription
-    <textarea id="plaud-texte" rows="8" placeholder="Titre : L’Étranger. Auteur : Albert Camus. Support
-      <select id="support"><option>Livre</option><option>Article</option></select>
-    </label>
-    <label class="champ">Date de fin <small> · laisse vide si tu lis encore</small> : 12 mars 2026. Note : 4 sur 5. Commentaire : … Citation : …"></textarea>
+    <textarea id="plaud-texte" rows="8" placeholder="Titre : L’Étranger. Auteur : Albert Camus. Date de fin : 12 mars 2026. Note : 4 sur 5. Commentaire : … Citation : …"></textarea>
   </label>
   <label class="champ">Ou choisis le fichier texte exporté (TXT ou Markdown)
     <input type="file" id="plaud-fichier" accept=".txt,.md,text/plain,text/markdown">
@@ -133,7 +132,28 @@
 
 <dialog id="donnees" aria-labelledby="donnees-titre">
   <h2 id="donnees-titre">Mes données</h2>
-  <p>Tes lectures sont enregistrées <strong>uniquement dans ce navigateur, sur cet appareil</strong>. Si tu effaces les données du navigateur ou perds l’appareil, seule une sauvegarde permet de les retrouver.</p>
+  <p id="ou-donnees"></p>
+  <form id="sync-connexion" class="bloc" novalidate>
+    <h3>Synchroniser mes appareils</h3>
+    <label class="champ">Adresse e-mail
+      <input id="s-email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false">
+    </label>
+    <label class="champ">Mot de passe
+      <input id="s-mdp" type="password" autocomplete="current-password">
+    </label>
+    <p id="sync-erreur" class="erreur" role="alert"></p>
+    <button type="submit" class="bouton principal" id="s-connecter">Se connecter</button>
+  </form>
+  <div id="sync-compte" class="bloc" hidden>
+    <h3>Synchronisation</h3>
+    <p>Connecté avec <strong id="sync-email"></strong></p>
+    <div class="rangee">
+      <button type="button" class="bouton" id="sync-maintenant">Synchroniser</button>
+      <button type="button" class="bouton" id="sync-quitter">Se déconnecter</button>
+    </div>
+  </div>
+  <p id="sync-detail" class="discret" role="status"></p>
+  <h3>Sauvegarde</h3>
   <p id="derniere-sauvegarde" class="info"></p>
   <div class="pile">
     <button type="button" class="bouton principal" id="exporter-json">Exporter une sauvegarde complète</button>
@@ -143,6 +163,23 @@
   </div>
   <p id="donnees-message" role="status"></p>
   <div class="actions"><button type="button" class="bouton" data-fermer>Fermer</button></div>
+</dialog>
+
+<dialog id="edition-note" aria-labelledby="edition-note-titre">
+  <form id="form-note" novalidate>
+    <h2 id="edition-note-titre">Modifier la note</h2>
+    <label class="champ">Note
+      <textarea id="n-texte" rows="7"></textarea>
+    </label>
+    <label class="champ">Page (facultatif)
+      <input id="n-page" inputmode="numeric" maxlength="10">
+    </label>
+    <p id="n-erreur" class="erreur" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="bouton" id="n-annuler">Annuler</button>
+      <button type="submit" class="bouton principal">Enregistrer</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="confirmation" aria-labelledby="confirmation-texte">
@@ -157,6 +194,7 @@
 <div id="annonce" class="annonce" role="status"></div>
 <noscript><p>Ce site a besoin de JavaScript pour fonctionner.</p></noscript>
 <script src="plaud.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
