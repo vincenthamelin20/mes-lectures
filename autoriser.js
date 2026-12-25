@@ -37,6 +37,7 @@
         dire(`Demande bloquée : elle ne vient ni de Claude ni de ChatGPT (${h || 'adresse invalide'}). Ferme cette page.`);
         return;
       }
+      $('titulaire').textContent = compte.compte();
       $('nom').textContent = HOTES[h];
       $('hote').textContent = h;
       dire('');
@@ -44,6 +45,7 @@
     } catch (e) { echec(e); }
   }
   async function repondre(action) {
+    if (compte.compte() !== $('titulaire').textContent) { location.reload(); return; }
     $('oui').disabled = $('non').disabled = true;
     try { partir((await compte.autorisation(id, action)).redirect_url); $('demande').hidden = true; }
     catch (e) { echec(e); }

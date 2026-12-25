@@ -1,8 +1,11 @@
 (function () {
   'use strict';
-  const CLE = 'mes-lectures.livres';
-  const CLE_SUPPRIMES = 'mes-lectures.supprimes';
-  const CLE_SAUVEGARDE = 'mes-lectures.derniere-sauvegarde';
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {});
+  const espace = window.Cercle.ouvrir();
+  if (!espace) return;
+  const CLE = 'mes-lectures.livres' + espace.suffixe;
+  const CLE_SUPPRIMES = 'mes-lectures.supprimes' + espace.suffixe;
+  const CLE_SAUVEGARDE = 'mes-lectures.derniere-sauvegarde' + espace.suffixe;
   const $ = (id) => document.getElementById(id);
   const normal = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").replace(/œ/gi, 'oe').toLowerCase();
   const compare = new Intl.Collator('fr', { sensitivity: 'base', numeric: true }).compare;
@@ -95,6 +98,7 @@
     },
     surEtat: montrerSync
   });
+  window.Cercle.reglages(sync);
   const ECHEC = 'Enregistrement impossible : le navigateur refuse de stocker les données (navigation privée ou mémoire pleine).';
 
   /* ---------- Liste ---------- */
@@ -113,7 +117,7 @@
     selection = '';
     document.body.dataset.vue = vue;
     document.querySelectorAll('nav button').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.vue === vue)));
-    document.querySelector('h1').textContent = {carnet:'Mes lectures', bibliotheque:'Bibliothèque', cinema:'Cinéma'}[vue];
+    document.querySelector('.entete h1').textContent = {carnet:'Mes lectures', bibliotheque:'Bibliothèque', cinema:'Cinéma'}[vue];
     $('nouveau').setAttribute('aria-label',film()?'Ajouter un film':'Ajouter une lecture');
     $('tri').value='date';
     window.scrollTo(0,0);
@@ -682,6 +686,7 @@
   /* ---------- Synchronisation ---------- */
   function montrerSync({ code, message, quand, email }) {
     const connecte = code !== 'deconnecte';
+    if (!connecte && espace.id) { location.reload(); return; }
     const heure = quand ? quand.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
     $('etat-sync').textContent = { 'a-jour': 'Synchronisé', 'en-cours': heure ? 'Synchronisé' : 'Synchronisation…', erreur: 'Synchronisation en attente' }[code] || (message ? 'Reconnexion nécessaire' : 'Sur cet appareil seulement');
     $('sync-connexion').hidden = connecte;
@@ -700,13 +705,14 @@
     $('sync-erreur').textContent = '';
     $('s-connecter').disabled = true;
     try {
-      if (await sync.connecter(email, motDePasse, () => confirmer('Changer de compte ?', 'Ce carnet était relié à un autre compte. Les lectures de cet appareil seront ajoutées au nouveau.', 'Changer de compte', 'Annuler'))) $('s-mdp').value = '';
+      if (!await confirmer('Ouvrir le carnet en ligne ?', 'Exporte d’abord tes lectures locales pour pouvoir les restaurer dans le compte de ton choix. Aucune fusion automatique.', 'Se connecter', 'Annuler')) return;
+      if (await sync.connecter(email, motDePasse, async () => false)) location.reload();
     } catch (err) { $('sync-erreur').textContent = err.message; }
     finally { $('s-connecter').disabled = false; }
   });
   $('sync-maintenant').onclick = () => sync.synchroniser();
   $('sync-quitter').onclick = async () => {
-    if (await confirmer('Se déconnecter ?', 'Tes lectures restent sur cet appareil, mais ne seront plus synchronisées.', 'Se déconnecter', 'Rester connecté')) sync.deconnecter();
+    if (await confirmer('Se déconnecter ?', 'Le carnet sera fermé. Une copie hors ligne restera dans ce navigateur pour ton compte.', 'Se déconnecter', 'Rester connecté')) { document.body.hidden = true; await sync.deconnecter(); location.reload(); }
   };
 
   async function livrer(nom, type, contenu) {
@@ -796,7 +802,7 @@
   document.querySelectorAll('[data-action=ajouter]').forEach((b) => { b.onclick = nouveau; });
   document.querySelectorAll('[data-action=plaud]').forEach((b) => { b.onclick = () => { $('donnees').close(); ouvrirPlaud(); }; });
   document.querySelectorAll('[data-fermer]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
-  const ouvrirDonnees = () => { $('donnees-message').textContent = ''; montrerSauvegarde(); $('donnees').showModal(); };
+  const ouvrirDonnees = () => { $('donnees-message').textContent = ''; montrerSauvegarde(); $('donnees').showModal(); window.Cercle.actualiser(sync); };
   $('ouvrir-donnees').onclick = $('rappel').onclick = ouvrirDonnees;
   $('recherche').oninput = afficher;
   $('tri').onchange = afficher;
@@ -805,5 +811,5 @@
   changer('carnet');
   rappelerSauvegarde();
   sync.synchroniser();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {});
+
 })();

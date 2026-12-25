@@ -106,6 +106,9 @@
     function session() {
       try { return JSON.parse(localStorage.getItem(CLE_SESSION)); } catch { return null; }
     }
+    // Une page ouverte ne doit jamais changer de carnet en cours de synchronisation.
+    const initial = session()?.id;
+    const memeCompte = () => initial === session()?.id;
     function garderSession(d) {
       localStorage.setItem(CLE_SESSION, JSON.stringify({
         acces: d.access_token, renouveler: d.refresh_token, fin: Date.now() + d.expires_in * 1000, id: d.user.id, email: d.user.email
@@ -143,9 +146,12 @@
       if (!s) throw new Erreur('deconnecte', '');
       if (!forcer && s.fin - Date.now() > 60000) return s;
       try {
-        garderSession(await appel('/auth/v1/token?grant_type=refresh_token', { corps: { refresh_token: s.renouveler } }));
+        const d = await appel('/auth/v1/token?grant_type=refresh_token', { corps: { refresh_token: s.renouveler } });
+        if (session()?.renouveler !== s.renouveler || d.user.id !== s.id) throw new Erreur('session','Recharge cette page.');
+        garderSession(d);
       } catch (e) {
         if ([400, 401, 403].includes(e.code)) {
+          if (session()?.renouveler !== s.renouveler) throw new Erreur('session','Recharge cette page.');
           oublierSession();
           throw new Erreur('expire', 'Ta connexion a expiré. Reconnecte-toi pour reprendre la synchronisation.');
         }
@@ -184,7 +190,7 @@
       // Les notes d'abord : ainsi leur lecture est toujours dans la seconde réponse.
       const notes = await tout('notes');
       const lectures = await tout('lectures');
-      if (session()?.id !== s.id) return;
+      if (!memeCompte() || session()?.id !== s.id) return;
       const f = fusionner(outils.lire(), { lectures, notes });
       if (!outils.ecrire(f)) throw new Erreur('memoire', 'Le navigateur refuse d’enregistrer : mémoire pleine ou navigation privée.');
       await envoyer('lectures', f.envois.lectures, s.id);
@@ -193,7 +199,7 @@
     }
 
     async function synchroniser() {
-      if (!outils.lire) return; // page d'autorisation : pas de carnet à synchroniser
+      if (!outils.lire || !memeCompte()) return; // page d'autorisation : pas de carnet à synchroniser
       clearTimeout(minuterie);
       if (!session()) { etat('deconnecte'); return; }
       if (enCours) { encore = true; return; }
@@ -226,11 +232,13 @@
         if (e.code === 429) throw new Error('Trop d’essais. Attends quelques minutes avant de recommencer.');
         throw new Error(typeof e.code === 'number' ? `Connexion refusée (${e.message}).` : e.message);
       }
-      const ancien = localStorage.getItem(CLE_COMPTE);
+      if (!localStorage.getItem('mes-lectures.proprietaire-local') && localStorage.getItem('mes-lectures.livres')) {
+        localStorage.setItem('mes-lectures.proprietaire-local', localStorage.getItem(CLE_COMPTE) || 'local');
+      }
+      const ancien = session()?.id;
       if (ancien && ancien !== d.user.id && !await accepterAutreCompte()) return false;
       garderSession(d);
       localStorage.setItem(CLE_COMPTE, d.user.id);
-      await synchroniser();
       return true;
     }
 
@@ -250,12 +258,24 @@
       return action ? appel(chemin + '/consent', { corps: { action }, entetes }) : appel(chemin, { entetes });
     }
 
-    if (!outils.lire) return { connecter, autorisation, connecte: () => !!session() };
+    const activer = corps => appel('/functions/v1/cercle', { corps });
+    if (!outils.lire) return { connecter, activer, autorisation, connecte: () => !!session(), compte: () => session()?.email };
     window.addEventListener('online', synchroniser);
     window.addEventListener('storage', (e) => { if (e.key === CLE_SESSION && !session()) etat('deconnecte'); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) synchroniser(); });
     setInterval(() => { if (!document.hidden) synchroniser(); }, 120000);
-    return { synchroniser, bientot, connecter, deconnecter };
+    async function rpc(nom, corps = {}) {
+      const s = await jeton(false);
+      return appel('/rest/v1/rpc/' + nom, { corps, entetes: { Authorization: 'Bearer ' + s.acces } });
+    }
+    async function acces(client) {
+      const s = await jeton(false);
+      const query = client ? '?client_id=' + encodeURIComponent(client) : '';
+      return appel('/auth/v1/user/oauth/grants' + query, {
+        methode: client ? 'DELETE' : 'GET', entetes: { Authorization: 'Bearer ' + s.acces }
+      });
+    }
+    return { synchroniser, bientot, connecter, deconnecter, rpc, acces };
   }
 
   racine.Sync = { fusionner, creer };

@@ -43,3 +43,15 @@ Les anciens carnets sont repris. Pour une nouvelle installation synchronisée, a
 Les onglets sont en bas. Le bouton + suit la collection active. L’import manuel des transcriptions de lecture est dans le menu •••. Les fichiers de la page principale portent le numéro de version du cache dans leur URL. À chaque livraison, augmenter ce numéro dans index.html et sw.js en même temps.
 
 Pour une dictée de film, annoncer « Ex Libris, cinéma », le titre puis le commentaire. Préciser la réalisation ou l’année en cas d’homonymie. Le connecteur accepte Film et comprend aussi le préfixe [Cinéma AAAA] dans le titre pour les clients ayant gardé une ancienne définition des outils. Le préfixe est retiré avant enregistrement.
+
+## Cercle privé
+
+Sur l’installation personnelle, appliquer une seule fois la migration du cercle avant d’inviter le premier proche. Elle réserve les invitations à l’unique utilisateur existant. Déployer la fonction cercle avec les paramètres de supabase/config.toml. Adapter son origine autorisée si le site change d’hébergement. Garder les inscriptions publiques fermées.
+
+Dans **••• → Inviter un proche**, créer un lien puis l’envoyer en privé à l’adresse saisie. Ce lien remplace une vérification par e-mail. Ne jamais le publier. Il expire après sept jours et ne sert qu’une fois. Pour annuler, ressaisir l’adresse et choisir Révoquer le lien. Une activation refusée après consommation du lien nécessite une nouvelle invitation. Révoquer le lien ne supprime aucun compte.
+
+Chaque membre utilise son propre navigateur personnel. Les copies hors ligne restent dans le stockage local après déconnexion, séparées par compte mais non chiffrées. Ne pas partager le profil du navigateur. Les anciennes copies locales sans compte doivent être exportées puis restaurées explicitement. Les administrateurs techniques de la base ont accès aux données.
+
+Dans **••• → Mes connexions**, copier l’adresse du serveur MCP pour configurer son assistant compatible OAuth. Vérifier le compte affiché à l’autorisation. La révocation coupe le renouvellement des accès, mais un jeton déjà émis peut rester valable jusqu’à son expiration. Les automatisations Plaud sont individuelles.
+
+Pour dicter, ouvrir une fiche puis **Ajouter une note → Dicter une note**. Si la reconnaissance du navigateur est indisponible, utiliser la dictée du clavier. Relire puis enregistrer.
