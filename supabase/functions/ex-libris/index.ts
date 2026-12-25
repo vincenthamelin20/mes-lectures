@@ -9,7 +9,8 @@ import { z } from 'npm:zod@4.3.6'
 const LECTURE = 'id, support, titre, auteur, categorie, edition, image, date_fin, note, citations, modifie'
 const MODE_EMPLOI = `Carnet personnel de lecture et cinéma, en français.
 - Pour un film, utiliser le support Film, le réalisateur dans auteur et l’année de sortie dans edition. Si le client ne propose pas Film, indiquer le titre sous la forme « [Cinéma 2010] Inception » ou « [Cinéma] Inception », sans support. Ne jamais confondre avec un livre homonyme.
-- « Je commence tel livre » : commencer_lecture, avec le titre et le nom d'auteur corrects et complets.
+- « Je commence tel livre » : commencer_lecture, avec le titre et le nom d'auteur corrects et complets. Si connus, fournir l’édition, l’ISBN et la couverture exacte de cette édition.
+- Pour corriger une fiche existante, la retrouver avec lister_lectures, puis utiliser modifier_lecture ou modifier_couverture. Ne modifier que les champs demandés. Ne jamais deviner un ISBN ou une couverture : vérifier l’édition et demander si plusieurs résultats sont plausibles.
 - Avant d'ajouter une note, retrouver la lecture avec lister_lectures. Si le livre est incertain, demander au lieu de deviner.
 - Mise en forme d'une note dictée : corriger la ponctuation et les hésitations, garder les idées et le ton de la personne, ne rien inventer.
 - Une citation est un passage du livre lu mot à mot ; une réflexion est une note.
@@ -23,9 +24,37 @@ const refus = (message: string) => ({ isError: true, content: [{ type: 'text' as
 const apres = (avant: string) => new Date(Math.max(Date.now(), Date.parse(avant) + 1)).toISOString()
 const jour = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('AAAA-MM-JJ')
 
+// Même format d’image HTTPS que dans app.js. Aucun téléchargement côté serveur.
+const urlImageSure = (valeur: string) => {
+  try {
+    const url = new URL(valeur)
+    return url.protocol === 'https:' && !url.username && !url.password
+  } catch { return false }
+}
+const imageSchema = z.string().trim().min(1).max(2048).refine(urlImageSure, 'Adresse HTTPS sans identifiants requise.')
+const isbnNormal = (valeur: string) => valeur.replace(/[\s-]/g, '').toUpperCase()
+const isbnValide = (valeur: string) => {
+  const x = isbnNormal(valeur)
+  if (/^97[89]\d{10}$/.test(x)) {
+    return [...x].reduce((s, n, i) => s + Number(n) * (i % 2 ? 3 : 1), 0) % 10 === 0
+  }
+  if (/^\d{9}[\dX]$/.test(x)) {
+    return [...x].reduce((s, n, i) => s + (n === 'X' ? 10 : Number(n)) * (10 - i), 0) % 11 === 0
+  }
+  return false
+}
+const isbnSchema = z.string().trim().max(40).refine(isbnValide, 'ISBN-10 ou ISBN-13 valide requis.')
+  .transform(isbnNormal)
+const editionAvecISBN = (edition: string, isbn?: string) => {
+  if (!isbn) return edition
+  const parties = edition.split(' · ')
+  if (isbnValide(parties.at(-1) ?? '')) parties.pop()
+  return [...parties.filter(Boolean), isbn].join(' · ')
+}
+
 // deno-lint-ignore no-explicit-any
 function guichet(base: any) {
-  const s = new McpServer({ name: 'ex-libris', version: '1.0.0' }, { instructions: MODE_EMPLOI })
+  const s = new McpServer({ name: 'ex-libris', version: '1.1.0' }, { instructions: MODE_EMPLOI })
   // deno-lint-ignore no-explicit-any
   const ok = ({ data, error }: any) => {
     if (error) {
@@ -120,10 +149,12 @@ function guichet(base: any) {
       auteur: z.string().trim().max(300).default(''),
       categorie: z.enum(['Fiction', 'Non-fiction', '']).default(''),
       edition: z.string().trim().max(300).default(''),
+      isbn: isbnSchema.optional().describe('ISBN exact de l’édition du livre, si connu'),
+      image: imageSchema.optional().describe('Adresse HTTPS de la couverture exacte ou de l’affiche'),
       support: z.enum(['Livre', 'Article', 'Film']).default('Livre'),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ titre, auteur, support, categorie, edition }) => {
+  }, async ({ titre, auteur, support, categorie, edition, isbn, image }) => {
     // Compatibilité avec les clients MCP dont la liste des supports est encore en cache.
     const cinema = /^\[Cinéma(?: (\d{4}))?\]\s+(.+)$/iu.exec(titre)
     if (cinema && support !== 'Article') {
@@ -131,14 +162,68 @@ function guichet(base: any) {
       titre = cinema[2].trim()
       edition = edition || cinema[1] || ''
     }
+    if (isbn && support !== 'Livre') return refus('Un ISBN ne peut être renseigné que pour un livre.')
+    edition = editionAvecISBN(edition, isbn)
+    if (edition.length > 300) return refus('L’édition avec ISBN dépasse 300 caractères.')
     const candidats = (await lectures()).filter((l) => l.support === support && (!l.date_fin || support === 'Film') &&
       (support !== 'Film' || !edition || !l.edition || edition === l.edition) && normal(l.titre) === normal(titre) &&
       (!auteur || !l.auteur || normal(l.auteur).split(' ').at(-1) === normal(auteur).split(' ').at(-1)))
     if (candidats.length > 1) return refus('Plusieurs fiches correspondent. Préciser le titre, la réalisation ou l’année.')
     const existante = candidats[0]
     if (existante) return reponse({ cree: false, message: 'Cette fiche existe déjà.', lecture: existante })
-    const l = ok(await base.from('lectures').insert({ id: crypto.randomUUID(), titre, auteur, support, categorie, edition, modifie: new Date().toISOString() }).select(LECTURE).single())
+    const l = ok(await base.from('lectures').insert({ id: crypto.randomUUID(), titre, auteur, support, categorie, edition, ...(image === undefined ? {} : { image }), modifie: new Date().toISOString() }).select(LECTURE).single())
     return reponse({ cree: true, lecture: l })
+  })
+
+  s.registerTool('modifier_lecture', {
+    title: 'Modifier les informations bibliographiques',
+    description: 'Corrige uniquement les champs fournis d’une fiche existante, même terminée. Ne modifie ni les notes, ni les citations, ni la date de fin. L’ISBN est conservé dans le champ édition.',
+    inputSchema: z.object({
+      lecture_id: z.string().max(200),
+      titre: z.string().trim().min(1).max(300).optional(),
+      auteur: z.string().trim().max(300).optional(),
+      categorie: z.enum(['Fiction', 'Non-fiction', '']).optional(),
+      edition: z.string().trim().max(300).optional(),
+      isbn: isbnSchema.optional(),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ lecture_id, titre, auteur, categorie, edition, isbn }) => {
+    let erreur = ''
+    const l = await modifier(lecture_id, (actuel) => {
+      erreur = ''
+      if (isbn && actuel.support !== 'Livre') {
+        erreur = 'Un ISBN ne peut être renseigné que pour un livre.'
+        return null
+      }
+      const c: Record<string, unknown> = {}
+      if (titre !== undefined && titre !== actuel.titre) c.titre = titre
+      if (auteur !== undefined && auteur !== actuel.auteur) c.auteur = auteur
+      if (categorie !== undefined && categorie !== actuel.categorie) c.categorie = categorie
+      if (edition !== undefined || isbn !== undefined) {
+        const e = editionAvecISBN(edition ?? actuel.edition, isbn)
+        if (e.length > 300) {
+          erreur = 'L’édition avec ISBN dépasse 300 caractères.'
+          return null
+        }
+        if (e !== actuel.edition) c.edition = e
+      }
+      return Object.keys(c).length ? c : null
+    })
+    if (!l) return refus(INCONNUE)
+    return erreur ? refus(erreur) : reponse({ lecture: l })
+  })
+
+  s.registerTool('modifier_couverture', {
+    title: 'Modifier la couverture ou l’affiche',
+    description: 'Enregistre une adresse HTTPS vérifiée pour la couverture exacte d’un livre ou l’affiche d’un film, sans modifier les autres champs.',
+    inputSchema: z.object({
+      lecture_id: z.string().max(200),
+      image: imageSchema,
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ lecture_id, image }) => {
+    const l = await modifier(lecture_id, (actuel) => actuel.image === image ? null : { image })
+    return l ? reponse({ lecture: l }) : refus(INCONNUE)
   })
 
   s.registerTool('ajouter_note', {
