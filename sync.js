@@ -12,8 +12,8 @@
   const tNote = (n) => ms(n.modifie) || ms(n.date);
 
   const versLigne = (b, supprime, t) => supprime
-    ? { id: b.id, support: 'Livre', titre: '', auteur: '', date_fin: null, note: null, commentaire: '', citations: [], modifie: iso(t), supprime: true }
-    : { id: b.id, support: b.support, titre: b.titre, auteur: b.auteur, date_fin: b.date || null, note: b.note, commentaire: b.commentaire, citations: b.citations, modifie: iso(t), supprime: false };
+    ? { id: b.id, support: 'Livre', categorie: '', edition: '', image: '', titre: '', auteur: '', date_fin: null, note: null, commentaire: '', citations: [], modifie: iso(t), supprime: true }
+    : { id: b.id, support: b.support, categorie: b.categorie || '', edition: b.edition || '', image: b.image || '', titre: b.titre, auteur: b.auteur, date_fin: b.date || null, note: b.note, commentaire: b.commentaire, citations: b.citations, modifie: iso(t), supprime: false };
   const versNote = (n, lecture, supprime, t) => ({
     id: n.id, lecture_id: lecture, texte: supprime ? '' : n.texte, page: supprime ? '' : n.page, date: iso(ms(n.date)), modifie: iso(t), supprime
   });
@@ -45,7 +45,7 @@
         mortsL.set(id, tR);
       } else {
         mortsL.delete(id);
-        vivants.set(id, { id, support: r.support, titre: r.titre, auteur: r.auteur, date: r.date_fin || '', note: r.note, commentaire: r.commentaire, citations: r.citations, modifie: iso(tR) });
+        vivants.set(id, { id, support: r.support, categorie: r.categorie || '', edition: r.edition || '', image: r.image || '', titre: r.titre, auteur: r.auteur, date: r.date_fin || '', note: r.note, commentaire: r.commentaire, citations: r.citations, modifie: iso(tR) });
       }
     });
 
