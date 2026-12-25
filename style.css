@@ -72,13 +72,6 @@ blockquote span {
 .vide { padding: 3rem 0; display: grid; gap: .75rem; }
 .vide .rangee { margin-top: .5rem; }
 
-.barre {
-  position: fixed; inset: auto 0 0; display: flex; justify-content: center; gap: .6rem;
-  padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
-  background: var(--fond); border-top: 1px solid var(--trait);
-}
-.barre .bouton { flex: 0 1 14rem; }
-
 dialog {
   width: min(36rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow-y: auto; overscroll-behavior: contain;
   padding: 1.25rem; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); color: var(--encre);
@@ -138,9 +131,7 @@ summary{grid-template-columns:44px minmax(0,1fr) auto;gap:.2rem .8rem;align-item
 .dos{grid-row:1/3;display:grid;place-items:center;height:62px;background:linear-gradient(90deg,#0003,transparent 9%,#fff2 10%,transparent 14%),var(--teinte);color:#ffebbe;font:italic 24px Georgia,serif;border-radius:3px 6px 6px 3px;box-shadow:1px 3px 5px #0002,inset 0 -3px #0002}
 .auteur,.date,.etoiles{font-size:.84rem}
 .annee h2{font-size:1.65rem;letter-spacing:-.03em}
-.barre{background:color-mix(in srgb,var(--fond) 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 @media(max-width:420px){
- .barre .bouton{padding:.4rem;font-size:.88rem}
  .tri,.recherche{flex:1 1 100%;min-width:0}
  summary{grid-template-columns:44px minmax(0,1fr)}
  .dos{grid-row:1/5}
@@ -163,10 +154,7 @@ h3{font:700 1.1rem/1.3 var(--livre)}
 .autorisation{display:grid;gap:1rem;margin-top:1.5rem}
 
 /* Collections */
-nav,#filtres{display:flex;gap:.45rem;margin:1.2rem 0}
-nav{background:color-mix(in srgb,var(--encre) 8%,transparent);border-radius:16px;padding:4px;gap:0}
-nav button{flex:1;background:none;border:0;border-radius:13px;font-weight:600;cursor:pointer;min-height:44px;font-size:clamp(.8rem,3.2vw,.95rem);padding:4px}
-nav button[aria-pressed=true]{background:var(--papier);box-shadow:0 2px 6px #0001;color:var(--accent)}
+#filtres{display:flex;gap:.45rem;margin:1.2rem 0}
 #filtres{margin:.5rem 0 1rem}
 #filtres select{flex:1;width:0;padding:.4rem;font-size:.92rem}
 .recherche,.tri{min-width:0}
@@ -198,7 +186,7 @@ body[data-vue=cinema]{
 #chercher,#message-images,#images{margin:.6rem 0}
 #images{gap:1rem;font-size:.83rem}
 #retour{min-height:44px;margin-bottom:.4rem}
-@media(min-width:630px){body{max-width:54rem}.grille{gap:2rem 1.5rem;grid-template-columns:repeat(4,1fr)}nav{max-width:28rem}.outils{flex-wrap:nowrap}main{margin-bottom:2rem}}
+@media(min-width:630px){body{max-width:54rem}.grille{gap:2rem 1.5rem;grid-template-columns:repeat(4,1fr)}.outils{flex-wrap:nowrap}main{margin-bottom:2rem}}
 .grille .auteur{grid-area:auto}
 .grille .dos,#images .dos{background:linear-gradient(90deg,#0003,transparent 9%,#fff2 10%,transparent 14%),var(--teinte)}
 @media(max-width:500px){
@@ -206,3 +194,24 @@ body[data-vue=cinema]{
  .outils #tri{font-size:.85rem;padding:.45rem}
  #filtres select{font-size:.83rem}
 }
+
+/* Barre d’onglets indépendante des filtres */
+body{padding-bottom:calc(7.5rem + env(safe-area-inset-bottom))}
+.entete{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.45rem}
+.entete>div:first-child{display:contents}
+.entete .ex{grid-area:1/1;margin:0}
+.entete h1{grid-area:2/1;font-size:clamp(1.75rem,8vw,3rem)}
+.entete .discret{grid-area:3/1/4/3;margin:0;font-size:.85rem}
+.commandes{grid-area:1/2/3/3;display:flex;gap:.4rem}
+.commandes .bouton,.commandes #ouvrir-donnees{width:44px;height:44px;min-height:44px;display:grid;place-items:center;border-radius:50%;padding:0}
+.commandes svg,nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+nav{display:flex;position:fixed;z-index:5;inset:auto 0 0;justify-content:center;align-items:stretch;
+  background:var(--papier);background:color-mix(in srgb,var(--papier) 93%,transparent);
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:1px solid var(--trait);
+  padding:7px max(5px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left))}
+nav button{cursor:pointer;flex:1;max-width:13rem;min-width:0;min-height:56px;display:grid;justify-items:center;align-content:center;
+  gap:4px;padding:3px 0;background:none;color:var(--doux);border:0;font-size:.75rem;font-weight:500;touch-action:manipulation}
+nav button[aria-pressed=true]{color:var(--accent);font-weight:750}
+nav button[aria-pressed=true] svg{stroke-width:2.1;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:1rem;box-sizing:content-box;padding:2px 15px;margin:-2px 0}
+.annonce{z-index:6}
+@media(max-width:359px){.entete h1{font-size:1.65rem}nav button{font-size:.69rem}}
