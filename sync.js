@@ -34,10 +34,11 @@
       const b = locaux.get(id), r = lignes.get(id), mort = mortsL.get(id);
       const tL = b ? ms(b.modifie) : mort ?? -1;
       const tR = r ? ms(r.modifie) : -1;
-      if (b && (tL > tR || (tL === tR && !r.supprime))) {
+      // À date égale, la base connaît les champs ignorés par les anciennes versions.
+      if (b && tL > tR) {
         vivants.set(id, b);
         mortsL.delete(id);
-        if (tL > tR) envois.lectures.push(versLigne(b, false, tL));
+        envois.lectures.push(versLigne(b, false, tL));
         if (r?.supprime) ranimes.set(id, tR);
       } else if (!b && mort !== undefined && tL >= tR) {
         if (r && !r.supprime) envois.lectures.push(versLigne({ id }, true, tL));

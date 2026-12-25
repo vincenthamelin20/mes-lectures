@@ -75,3 +75,24 @@ test('film et métadonnées sur deux appareils, puis ajout d’une note', () => 
   assert.deepStrictEqual(x.livres,y.livres);
   assert.equal(x.livres[0].image,'https://example.org/a.jpg');
 });
+
+test('une ancienne copie à date égale récupère les champs de la fiche en ligne sans perdre ses notes', () => {
+  const distant = base();
+  const champs = {categorie:'Non-fiction',edition:'Éditeur',image:'https://example.org/couverture.jpg'};
+  passer(appareil(livre('a',1,champs)),distant);
+  const local = appareil(livre('a',1,{journal:[note('n',2)]}));
+  const f = fusionner(local,distant);
+  assert.deepStrictEqual(f.livres[0],livre('a',1,{...champs,journal:[note('n',2)]}));
+  assert.equal(f.envois.lectures.length,0);
+  assert.equal(f.envois.notes.length,1);
+  passer(local,distant);
+  assert.equal(passer(local,distant),0);
+});
+
+test('une correction locale plus récente conserve la priorité même si elle retire une image', () => {
+  const distant = base();
+  passer(appareil(livre('a',1,{image:'https://example.org/ancien.jpg'})),distant);
+  const local = appareil(livre('a',2));
+  assert.equal(passer(local,distant),1);
+  assert.equal(distant.lectures[0].image,'');
+});

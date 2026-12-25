@@ -1,7 +1,7 @@
 // Une mise à jour installe ensemble la page et ses ressources versionnées.
 const PREFIXE = 'mes-lectures-';
-const CACHE = PREFIXE + 'v6';
-const FICHIERS = ['./','index.html','style.css?v=6','plaud.js?v=6','sync.js?v=6','app.js?v=6','manifest.webmanifest','icons/icon.svg','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png'];
+const CACHE = PREFIXE + 'v7';
+const FICHIERS = ['./','index.html','style.css?v=7','plaud.js?v=7','sync.js?v=7','app.js?v=7','manifest.webmanifest','icons/icon.svg','icons/icon-180.png','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f =>
     new Request(new URL(f,self.registration.scope),{cache:'reload'})
