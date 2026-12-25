@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const { fusionner } = require('../sync.js');
 const T = (n) => new Date(1.7e12 + n * 1000).toISOString();
 const ms = (n) => 1.7e12 + n * 1000;
-const livre = (id, t, plus = {}) => ({ id, support: 'Livre', titre: id, auteur: '', date: '', note: null, commentaire: '', citations: [], journal: [], modifie: T(t), ...plus });
+const livre = (id, t, plus = {}) => ({ id, support: 'Livre', categorie:'', edition:'', image:'', titre: id, auteur: '', date: '', note: null, commentaire: '', citations: [], journal: [], modifie: T(t), ...plus });
 const note = (id, t, plus = {}) => ({ id, texte: id, page: '', date: T(t), modifie: '', ...plus });
 const appareil = (...livres) => ({ livres, morts: { livres: {}, notes: {} } });
 const base = () => ({ lectures: [], notes: [] });
@@ -64,4 +64,14 @@ test('note modifiée puis supprimée', () => {
   passer(y, b); passer(x, b);
   assert.equal(x.livres[0].journal.length, 0);
   assert.equal(passer(x, b) + passer(y, b), 0);
+});
+
+test('film et métadonnées sur deux appareils, puis ajout d’une note', () => {
+  const b = base(), x = appareil(livre('film', 1, {support:'Film',categorie:'Fiction',edition:'1999',image:'https://example.org/a.jpg'})), y = appareil();
+  passer(x,b); passer(y,b);
+  assert.deepStrictEqual(x.livres,y.livres);
+  y.livres[0].journal.push(note('avis',3));
+  passer(y,b); passer(x,b);
+  assert.deepStrictEqual(x.livres,y.livres);
+  assert.equal(x.livres[0].image,'https://example.org/a.jpg');
 });

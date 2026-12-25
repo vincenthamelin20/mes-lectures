@@ -29,3 +29,11 @@ Une fois le connecteur *Ex Libris* ajouté dans Claude, on peut dire « Je comme
 ## Pour les assistants
 
 Les consignes communes à Claude et à ChatGPT sont dans [AGENTS.md](AGENTS.md).
+
+## Bibliothèque et cinéma
+
+En cours regroupe les lectures sans date de fin. Bibliothèque conserve les lectures terminées par année et permet de les reprendre. Dans Cinéma, la date indique le jour de visionnage. Un film sans date reste dans la liste À voir. Le champ auteur contient alors le nom de la personne qui a réalisé le film.
+
+Pour les livres sans visuel, la recherche automatique utilise le titre et l’auteur ou l’ISBN sur Open Library. Les films sont recherchés par titre sur Cinemeta. Les images sont chargées depuis leurs hébergeurs. Seuls les résultats exacts et uniques sont appliqués automatiquement, dans les limites des résultats retournés. La catégorie peut rester à classer. Pour corriger une image, ouvrir Modifier puis Couverture ou Affiche et choisir un résultat, ou saisir une adresse HTTPS. Les sauvegardes conservent les adresses des images. Leur affichage dépend du réseau et des fournisseurs.
+
+Les anciens carnets sont repris. Pour une nouvelle installation synchronisée, appliquer le schéma avec les champs categorie, edition et image avant de publier le client.

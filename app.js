@@ -30,7 +30,9 @@
     const date = texte(b.date);
     const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(new Date(date + 'T12:00:00'));
     return {
-      support: b.support === 'Article' ? 'Article' : 'Livre', id: texte(b.id), titre: b.titre.trim(), auteur: texte(b.auteur).trim(),
+      categorie: ['Fiction','Non-fiction'].includes(b.categorie) ? b.categorie : '',
+      edition: texte(b.edition), image: imageSure(texte(b.image)),
+      support: ['Film','Article'].includes(b.support) ? b.support : 'Livre', id: texte(b.id), titre: b.titre.trim(), auteur: texte(b.auteur).trim(),
       date: dateOk ? date : '',
       note: Number.isInteger(b.note) && b.note >= 0 && b.note <= 5 ? b.note : null,
       commentaire: texte(b.commentaire),
@@ -103,19 +105,200 @@
       + (n.page ? ' · p. ' + n.page : '');
   }
 
+  let vue = 'carnet', selection = '', rechercheId = 0;
+  const film = () => vue === 'cinema';
+  const etat = b => b.date ? (b.support === 'Film' ? 'Vu' : 'Terminé') : (b.support === 'Film' ? 'À voir' : 'En cours');
+  function changer(nom) {
+    vue = nom;
+    selection = '';
+    document.body.dataset.vue = vue;
+    document.querySelectorAll('nav button').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.vue === vue)));
+    document.querySelector('h1').textContent = {carnet:'Mes lectures', bibliotheque:'Bibliothèque', cinema:'Cinéma'}[vue];
+    $('projection').hidden = !film();
+    $('etat').replaceChildren(...(film() ? ['Tous les films','À voir','Vus'] : ['Tous les états','En cours','Terminés']).map((label,i)=>new Option(label,String(i))));
+    $('genre').value = $('recherche').value = '';
+    $('recherche').placeholder = film() ? 'Rechercher…' : 'Rechercher…';
+    document.querySelectorAll('[data-action=plaud],.paysage').forEach(el=>el.toggleAttribute('hidden',film()));
+    document.querySelector('#vide [data-action=ajouter]').textContent = film() ? 'Ajouter un film' : 'Ajouter une lecture';
+    afficher();
+  }
+  document.querySelectorAll('nav button').forEach(el=>el.onclick=()=>changer(el.dataset.vue));
+  $('etat').onchange = $('genre').onchange = () => {selection=''; afficher();};
+
+  function imageSure(src) {
+    try {
+      const url = new URL(src);
+      if (url.protocol==='https:' && !url.username && !url.password) return url.href;
+    } catch {}
+    return '';
+  }
+  function couverture(b) {
+    const dos = element('span','dos',b.titre.slice(0,1).toUpperCase());
+    dos.setAttribute('aria-hidden','true');
+    dos.style.setProperty('--teinte', ['#234f47','#944a38','#374c69','#795932'][b.titre.length % 4]);
+    if (imageSure(b.image)) {
+      const img = element('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => img.remove();
+      img.src = b.image;
+      dos.append(img);
+    }
+    return dos;
+  }
+  function vignette(b) {
+    const li = element('li');
+    const bouton = element('button','vignette');
+    bouton.append(couverture(b),element('strong','titre',b.titre),element('span','auteur',b.auteur),
+      element('span','legende',[etat(b),b.categorie].filter(Boolean).join(' · ')));
+    bouton.onclick = () => {
+      selection=b.id;
+      ouverts.add(b.id);
+      afficher();
+      $('retour').focus();
+      $('retour').scrollIntoView({block:'nearest'});
+    };
+    li.append(bouton);
+    return li;
+  }
+
+  function adapterFormulaire() {
+    const cinema=$('support').value==='Film';
+    $('credit').textContent=cinema?'Réalisation':'Auteur';
+    $('edition-label').textContent=cinema?'Année de sortie':'Éditeur ou ISBN';
+    $('quand').textContent=cinema?'Vu le · vide si à voir':'Date de fin · vide si en cours';
+    $('f-page').parentElement.hidden=cinema;
+    $('chercher-label').textContent=cinema?'Affiche du film':'Couverture de l’édition';
+    $('source').textContent=cinema?'Recherche par titre sur Cinemeta. Vérifie l’année avant de choisir.':'Recherche par titre et auteur sur Open Library. Précise l’ISBN pour cibler ton édition.';
+    $('message-images').textContent='';
+    $('images').replaceChildren();
+    rechercheId++;
+  }
+  $('support').onchange=()=>{
+    $('image').value=$('edition').value=$('f-page').value='';
+    adapterFormulaire();
+  };
+
+  async function catalogue(url) {
+    const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+    if(!r.ok) throw Error();
+    return r.json();
+  }
+  function classer(sujets=[]) {
+    const genres=sujets.map(s=>normal(String(s)));
+    const oui=genres.some(s=>/^(fiction|novel|novels|roman|romans|science fiction|historical fiction|fantasy fiction)$/.test(s));
+    const non=genres.some(s=>/^(non[- ]?fiction|biography|autobiography|essays|essais|biographie|memoirs)$/.test(s));
+    return oui===non?'':oui?'Fiction':'Non-fiction';
+  }
+  const isbnDe=s=>s.replace(/[ -]/g,'').match(/^(?:97[89]\d{10}|\d{9}[\dX])$/i)?.[0];
+  const parISBN=id=>'https://covers.openlibrary.org/b/isbn/'+encodeURIComponent(id)+'-L.jpg?default=false';
+  const parImage=id=>'https://covers.openlibrary.org/b/id/'+Number(id)+'-L.jpg?default=false';
+  async function suggestions(b) {
+    if(!b.titre) return [];
+    if(b.support==='Film'){
+      const d=await catalogue('https://v3-cinemeta.strem.io/catalog/movie/top/search='+encodeURIComponent(b.titre)+'.json');
+      return d.metas.filter(x=>x.poster && (!b.edition || x.releaseInfo===b.edition)).slice(0,8)
+        .map(x=>({titre:x.name,edition:x.releaseInfo,image:x.poster}));
+    }
+    const isbn=isbnDe(b.edition.split(' · ').at(-1));
+    if(isbn) {
+      const e=await catalogue('https://openlibrary.org/isbn/'+isbn+'.json').catch(()=>({}));
+      return [{titre:e.title||b.titre,edition:[e.publishers?.[0],isbn].filter(Boolean).join(' · '),image:e.covers?.[0]?parImage(e.covers[0]):parISBN(isbn)}];
+    }
+    const params=new URLSearchParams({title:b.titre,fields:'key,title,author_name,cover_i,subject',limit:'5'});
+    if(b.auteur) params.set('author',b.auteur);
+    const d=await catalogue('https://openlibrary.org/search.json?'+params);
+    const choix=[];
+    for(const x of d.docs){
+      if(!/^\/works\/OL\d+W$/.test(x.key))continue;
+      const categorie=classer(x.subject);
+      if(b.edition || !x.cover_i){
+        const editions=await catalogue('https://openlibrary.org'+x.key+'/editions.json?limit=100').catch(()=>({entries:[]}));
+        for(const e of editions.entries){
+          const ed=e.publishers?.[0]||'';
+          if(b.edition && !normal(ed).includes(normal(b.edition)))continue;
+          const numero=e.isbn_13?.[0]||e.isbn_10?.[0];
+          const image=e.covers?.[0]>0?parImage(e.covers[0]):numero?parISBN(numero):'';
+          if(image)choix.push({titre:e.title,edition:[ed,numero||e.publish_date].filter(Boolean).join(' · '),categorie,image,auteur:x.author_name?.[0]});
+          if(choix.length>=8)break;
+        }
+      } else choix.push({titre:x.title,edition:'',categorie,image:parImage(x.cover_i),auteur:x.author_name?.[0]});
+      if(choix.length>=8 || b.edition && choix.length)break;
+    }
+    return choix;
+  }
+  $('chercher').onclick=async()=>{
+    const b=lireFiche(), id=++rechercheId;
+    const message=$('message-images');
+    $('images').replaceChildren();
+    if(!b.titre){message.textContent='Indique d’abord un titre.';return;}
+    message.textContent='Recherche…';
+    try {
+      const resultat=await suggestions(b);
+      if(id!==rechercheId)return;
+      message.textContent=resultat.length?'Choisis un visuel.':'Aucun résultat. Essaie le titre original, un ISBN ou un lien direct.';
+      for(const x of resultat){
+        const btn=element('button','choix-image');
+        btn.type='button';
+        btn.append(couverture(x),element('span','',[x.titre,x.auteur,x.edition].filter(Boolean).join(' · ')));
+        btn.onclick=()=>{
+          $('image').value=x.image;
+          if(x.edition)$('edition').value=x.edition;
+          if(x.categorie && !$('categorie').value)$('categorie').value=x.categorie;
+          if(x.auteur && !$('f-auteur').value)$('f-auteur').value=x.auteur;
+          message.textContent='Visuel sélectionné. Enregistre la fiche pour le conserver.';
+          $('images').replaceChildren(btn);
+        };
+        $('images').append(btn);
+      }
+    } catch { if(id===rechercheId)message.textContent='Catalogue indisponible. Tu peux conserver la fiche et réessayer plus tard.'; }
+  };
+
+  // Recherche séquentielle. Aucune note ni citation ne sort du carnet.
+  const essayes = new Set();
+  let enRecherche = false;
+  async function enrichir() {
+    if (enRecherche || !navigator.onLine || document.querySelector('dialog[open]')) return;
+    const b = livres.find(x => x.support !== 'Article' && !x.image &&
+      (x.support === 'Film' || x.auteur || isbnDe(x.edition)) && !essayes.has(x.id));
+    if (!b) return;
+    enRecherche = true;
+    essayes.add(b.id);
+    try {
+      const resultats = await suggestions(b);
+      const exacts = resultats.filter(x => normal(x.titre) === normal(b.titre) &&
+        (b.support === 'Film' || isbnDe(b.edition) || normal(x.auteur || '') === normal(b.auteur)));
+      if (exacts.length !== 1) return;
+      const x = exacts[0];
+      if (!imageSure(x.image)) return;
+      const test = new Image();
+      test.referrerPolicy = 'no-referrer';
+      test.src = x.image;
+      await test.decode();
+      if (test.naturalWidth < 50 || document.querySelector('dialog[open]')) return;
+      const actuel = livres.find(v => v.id === b.id);
+      if (!actuel || actuel.image || actuel.modifie !== b.modifie) return;
+      const maj = {...actuel, image:x.image, categorie:actuel.categorie || x.categorie || '',
+        edition:actuel.edition || x.edition || '', modifie:maintenantApres(actuel.modifie)};
+      if (ecrire(livres.map(v=>v.id===b.id?maj:v))) afficher();
+    } catch { /* Hors connexion ou référence inconnue, garder la reliure locale. */ }
+    finally { setTimeout(()=>{ enRecherche=false; enrichir(); },1300); }
+  }
+  window.addEventListener('online',enrichir);
+  document.addEventListener('close',()=>setTimeout(enrichir,500),true);
+
   function carte(b) {
     const li = element('li');
     const details = element('details');
     details.open = ouverts.has(b.id);
     details.addEventListener('toggle', () => details.open ? ouverts.add(b.id) : ouverts.delete(b.id));
     const s = element('summary');
-    const dos = element('span', 'dos', b.titre.slice(0, 1).toUpperCase());
-    dos.setAttribute('aria-hidden', 'true');
-    dos.style.setProperty('--teinte', ['#234f47','#944a38','#374c69','#795932'][b.titre.length % 4]);
+    const dos = couverture(b);
     s.append(dos, element('span', 'titre', b.titre));
     const etoiles = element('span', 'etoiles', b.note === null ? '' : '★'.repeat(b.note) + '☆'.repeat(5 - b.note));
     if (b.note !== null) { etoiles.setAttribute('role', 'img'); etoiles.setAttribute('aria-label', `${b.note} sur 5`); }
-    s.append(etoiles, element('span', 'auteur', b.auteur || 'Auteur non renseigné'), element('span', 'date', b.date ? dateFr(b.date) : b.support || 'Livre'));
+    s.append(etoiles, element('span', 'auteur', b.auteur || b.support), element('span', 'date', b.date ? dateFr(b.date) : b.support || 'Livre'));
     const c = element('div', 'contenu');
     const ajouter = element('button', 'bouton principal', '＋ Ajouter une note');
     ajouter.type = 'button';
@@ -125,7 +308,17 @@
       $('f-commentaire').focus();
       $('f-commentaire').scrollIntoView({block:'center'});
     };
-    c.append(ajouter);
+    const info=[b.categorie,b.edition,etat(b)].filter(Boolean);
+    c.append(element('p','discret',info.join(' · ')),ajouter);
+    const terminer=element('button','bouton',b.date ? (film()?'Remettre à voir':'Reprendre la lecture') : (film()?'Vu aujourd’hui':'Terminé aujourd’hui'));
+    terminer.onclick=()=>{
+      const maj={...b,date:b.date?'':aujourdhui(),modifie:maintenantApres(b.modifie)};
+      if(!ecrire(livres.map(x=>x.id===b.id?maj:x)))return annoncer(ECHEC);
+      selection='';
+      afficher();
+      annoncer(etat(maj));
+    };
+    c.append(terminer);
     for (const n of b.journal) {
       const entree = element('article', 'entree');
       entree.append(element('p', 'discret', horodatage(n)), element('p', 'commentaire', n.texte), actionsNote(b, n));
@@ -160,8 +353,11 @@
   function afficher() {
     const mots = normal($('recherche').value).split(/\s+/).filter(Boolean);
     const tri = $('tri').value;
-    const trouves = livres.filter((b) => {
-      const texte = normal([b.titre, b.auteur, b.commentaire, ...b.journal.map(n => n.texte + ' ' + n.page), ...b.citations].join(' '));
+    const fonds=livres.filter(b=>(b.support==='Film')===film() && (vue!=='carnet'||!b.date));
+    const trouves = fonds.filter((b) => {
+      if($('etat').value==='1' && b.date || $('etat').value==='2' && !b.date)return false;
+      if($('genre').value && $('genre').value!==(b.categorie||'inconnu'))return false;
+      const texte = normal([b.titre, b.auteur, b.edition, b.categorie, b.commentaire, ...b.journal.map(n => n.texte + ' ' + n.page), ...b.citations].join(' '));
       return mots.every((m) => texte.includes(m));
     });
     const parDate = (a, b) => Number(!!a.date) - Number(!!b.date) || b.date.localeCompare(a.date) || compare(a.titre, b.titre);
@@ -172,15 +368,20 @@
       auteur: (a, b) => !a.auteur - !b.auteur || compare(a.auteur, b.auteur) || compare(a.titre, b.titre)
     }[tri]);
 
-    const vide = livres.length === 0;
-    $('vide').hidden = !vide;
-    $('outils').hidden = $('barre').hidden = vide;
-    $('resume').textContent = vide ? 'Carnet personnel' : pluriel(livres.length, 'lecture');
-    $('resultats').textContent = !mots.length ? '' : trouves.length ? `${pluriel(trouves.length, 'lecture')} pour cette recherche` : 'Aucune lecture ne correspond. Essaie un seul mot du titre ou du nom de l’auteur.';
+    const vide = !fonds.length;
+    const unite=film()?'film':'lecture';
+    const detail=trouves.find(b=>b.id===selection);
+    $('vide').hidden=!vide;
+    $('outils').hidden=$('barre').hidden=vide;
+    $('filtres').hidden=vide;
+    document.querySelector('#vide h2').textContent=film()?'Première séance':vue==='carnet' && livres.some(b=>b.support!=='Film')?'Aucune lecture en cours':'Ta première lecture';
+    document.querySelector('#vide p').textContent=film()?'Garde une trace des films à voir et de tes impressions après la séance.':'Ajoute un livre ou un article. Retrouve toutes tes fiches dans la bibliothèque.';
+    $('resume').textContent=pluriel(fonds.length,unite);
+    $('resultats').textContent=vide?'':!trouves.length?'Aucun résultat avec ces filtres.':mots.length?pluriel(trouves.length,unite):'';
 
     const groupes = new Map();
-    trouves.forEach((b) => {
-      const g = tri === 'date' ? (b.date.slice(0, 4) || 'En cours') : '';
+    (detail?[detail]:trouves).forEach((b) => {
+      const g = !detail && tri === 'date' ? (b.date.slice(0, 4) || (film()?'À voir':'En cours')) : '';
       if (!groupes.has(g)) groupes.set(g, []);
       groupes.get(g).push(b);
     });
@@ -188,14 +389,22 @@
     groupes.forEach((liste, g) => {
       if (g) {
         const entete = element('div', 'annee');
-        entete.append(element('h2', '', g), element('span', 'discret', pluriel(liste.length, 'lecture')));
+        entete.append(element('h2', '', g), element('span', 'discret', pluriel(liste.length, unite)));
         morceaux.push(entete);
       }
-      const ul = element('ul', 'livres');
-      ul.append(...liste.map(carte));
+      if(detail){
+        const retour=element('button','lien',film()?'‹ Tous les films':'‹ Bibliothèque');
+        retour.id='retour';
+        retour.onclick=()=>{selection='';afficher();};
+        morceaux.push(retour);
+      }
+      const grille=vue!=='carnet' && !detail;
+      const ul = element('ul', grille?'grille':'livres');
+      ul.append(...liste.map(grille?vignette:carte));
       morceaux.push(ul);
     });
     $('liste').replaceChildren(...morceaux);
+    setTimeout(enrichir,250);
     $('auteurs').replaceChildren(...[...new Set(livres.map((b) => b.auteur).filter(Boolean))].sort(compare).map((a) => {
       const o = element('option'); o.value = a; return o;
     }));
@@ -252,7 +461,7 @@
     noteEditee = { livre: b.id, note: n?.id ?? null, texte: n ? n.texte : b.commentaire, page: n?.page ?? '' };
     $('n-texte').value = noteEditee.texte;
     $('n-page').value = noteEditee.page;
-    $('n-page').closest('label').hidden = !n;
+    $('n-page').closest('label').hidden = !n || b.support==='Film';
     $('n-erreur').textContent = '';
     $('edition-note').showModal();
   }
@@ -330,6 +539,7 @@
   function lireFiche() {
     const note = document.querySelector('input[name=note]:checked').value;
     return {
+      categorie: $('categorie').value, edition: $('edition').value.trim(), image: $('image').value.trim(),
       support: $('support').value, titre: $('f-titre').value.trim(), auteur: $('f-auteur').value.trim(), date: $('f-date').value,
       note: note === '' ? null : Number(note), entree: $('f-commentaire').value.trim(), page: $('f-page').value.trim(),
       citations: [...document.querySelectorAll('#citations textarea')].map((t) => t.value.trim()).filter(Boolean)
@@ -342,7 +552,13 @@
     $('fiche-info').textContent = info;
     $('fiche-info').hidden = !info;
     $('erreur-titre').textContent = '';
-    $('support').value = b.support || 'Livre';
+    $('support').value = b.support || (film()?'Film':'Livre');
+    $('categorie').value=b.categorie||'';
+    $('edition').value=b.edition||'';
+    $('image').value=b.image||'';
+    $('visuels').open=false;
+    adapterFormulaire();
+    if(film())$('fiche-titre').textContent=id?'Modifier le film':'Ajouter un film';
     $('f-titre').value = b.titre; $('f-auteur').value = b.auteur; $('f-date').value = b.date;
     $('f-commentaire').value = id ? '' : b.commentaire;
     $('f-page').value = '';
@@ -367,8 +583,14 @@
   $('formulaire').addEventListener('submit', (e) => {
     e.preventDefault();
     const b = lireFiche();
+    if(b.image && !imageSure(b.image)){
+      $('visuels').open=true;
+      $('message-images').textContent='Utilise une adresse HTTPS valide.';
+      $('image').focus();
+      return;
+    }
     if (!b.titre) {
-      $('erreur-titre').textContent = 'Indique le titre du livre pour l’enregistrer.';
+      $('erreur-titre').textContent = 'Indique le titre pour l’enregistrer.';
       $('f-titre').focus();
       return;
     }
@@ -386,6 +608,8 @@
       $('erreur-titre').scrollIntoView();
       return;
     }
+    if (avant?.image && !fiche.image) essayes.add(id);
+    if (avant && !avant.image && (avant.titre!==fiche.titre || avant.edition!==fiche.edition || avant.auteur!==fiche.auteur)) essayes.delete(id);
     const journal = [...(avant?.journal || [])];
     const modifie = maintenantApres(avant?.modifie);
     if (entree) journal.unshift({id: nouvelId(), texte: entree, date: new Date().toISOString(), page, modifie: ''});
@@ -398,9 +622,10 @@
     }
     navigator.storage?.persist?.().catch(() => {});
     $('fiche').close();
-    if (!idEdite) $('recherche').value = '';
-    afficher();
-    annoncer(idEdite ? 'Modifications enregistrées' : 'Lecture ajoutée');
+    if(!idEdite || (b.support==='Film')!==film() || (vue==='carnet' && b.date)){
+      changer(b.support==='Film'?'cinema':b.date || vue==='bibliotheque'?'bibliotheque':'carnet');
+    }else afficher();
+    annoncer(idEdite ? 'Modifications enregistrées' : film()?'Film ajouté':'Lecture ajoutée');
   });
 
   /* ---------- Plaud ---------- */
@@ -502,23 +727,23 @@
   }
 
   $('exporter-json').onclick = async () => {
-    if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucun livre à exporter.'; return; }
+    if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucune fiche à exporter.'; return; }
     const n = livres.length;
     const contenu = JSON.stringify({ application: 'mes-lectures', version: 1, exporte: new Date().toISOString(), livres }, null, 2);
     if (!await livrer(`mes-lectures-${aujourdhui()}.json`, 'application/json', contenu)) return;
     try { localStorage.setItem(CLE_SAUVEGARDE, new Date().toISOString()); } catch { /* sans gravité */ }
     montrerSauvegarde();
-    $('donnees-message').textContent = `${pluriel(n, 'lecture')} dans le fichier. Range-le hors de cet appareil.`;
+    $('donnees-message').textContent = `${pluriel(n, 'fiche')} dans le fichier. Range-le hors de cet appareil.`;
   };
 
   $('exporter-csv').onclick = async () => {
-    if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucun livre à exporter.'; return; }
+    if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucune fiche à exporter.'; return; }
     // L'apostrophe empêche Excel d'exécuter un texte comme une formule.
     const cellule = (v) => `"${String(v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
-    const lignes = [['Support', 'Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Notes', 'Citations'],
-      ...livres.map((b) => [b.support, b.titre, b.auteur, b.date, b.note ?? '', [...b.journal.map(n => horodatage(n) + ' — ' + n.texte), b.commentaire].filter(Boolean).join('\n\n'), b.citations.join('\n\n')])];
+    const lignes = [['Support','Catégorie','Édition ou année','Image', 'Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Notes', 'Citations'],
+      ...livres.map((b) => [b.support,b.categorie,b.edition,b.image, b.titre, b.auteur, b.date, b.note ?? '', [...b.journal.map(n => horodatage(n) + ' — ' + n.texte), b.commentaire].filter(Boolean).join('\n\n'), b.citations.join('\n\n')])];
     if (await livrer(`mes-lectures-${aujourdhui()}.csv`, 'text/csv', '\uFEFF' + lignes.map((l) => l.map(cellule).join(';')).join('\r\n'))) {
-      $('donnees-message').textContent = 'Tableau exporté. Il sert à la lecture : pour restaurer tes livres, il faut la sauvegarde complète.';
+      $('donnees-message').textContent = 'Tableau exporté. Il sert à la lecture : pour restaurer tes fiches, il faut la sauvegarde complète.';
     }
   };
 
@@ -574,7 +799,7 @@
   $('tri').onchange = afficher;
   window.addEventListener('storage', (e) => { if (e.key === CLE || e.key === null) { livres = lire(); afficher(); } });
 
-  afficher();
+  changer('carnet');
   rappelerSauvegarde();
   sync.synchroniser();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

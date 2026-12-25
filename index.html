@@ -24,10 +24,31 @@
 
 <button type="button" class="info rappel" id="rappel" hidden>Pense à faire une sauvegarde de ton carnet. <strong>Sauvegarder</strong></button>
 
+<nav aria-label="Collections">
+  <button data-vue="carnet" aria-pressed="true">En cours</button>
+  <button data-vue="bibliotheque" aria-pressed="false">Bibliothèque</button>
+  <button data-vue="cinema" aria-pressed="false">Cinéma</button>
+</nav>
 <main>
+  <div id="projection" hidden aria-hidden="true">
+    <svg viewBox="0 0 640 204" width="100%">
+      <defs>
+        <radialGradient id="lumiere"><stop stop-color="#ffe8b1"/><stop offset="1" stop-color="#c78045"/></radialGradient>
+        <pattern id="velours" width="32" height="210" patternUnits="userSpaceOnUse"><rect width="32" height="210" fill="#420e1b"/><path d="M2 0H20L12 210H0Z" fill="#761e30"/><path d="M6 0H11L5 210H2Z" fill="#a1343b"/></pattern>
+        <pattern id="fauteuil" width="52" height="56" patternUnits="userSpaceOnUse"><rect x="2" y="2" width="48" height="52" rx="13" fill="#531526" stroke="#af5150" stroke-width="2"/></pattern>
+      </defs>
+      <rect width="640" height="204" fill="url(#velours)"/>
+      <path d="M90 0H550Q542 92 618 133L587 204H53L22 133Q98 92 90 0" fill="#190f16"/>
+      <rect x="115" y="14" width="410" height="135" rx="5" fill="url(#lumiere)"/>
+      <path d="M268 81H372M320 29V133" stroke="#713f2c" opacity=".6"/>
+      <g fill="none" stroke="#713f2c"><circle cx="320" cy="81" r="44"/><circle cx="320" cy="81" r="40"/></g>
+      <text x="320" y="103" font-family="Georgia,serif" text-anchor="middle" font-size="67" fill="#422423">3</text>
+      <g fill="url(#fauteuil)"><rect width="640" height="55" transform="translate(-18 143) scale(.8)"/><rect width="680" height="55" transform="translate(-21 164)"/><rect width="640" height="55" transform="translate(-4 188) scale(1.3)"/></g>
+    </svg>
+  </div>
   <div class="outils" id="outils">
     <label class="recherche">
-      <span class="visuellement-cache">Rechercher un livre</span>
+      <span class="visuellement-cache">Rechercher</span>
       <input type="search" id="recherche" placeholder="Titre, auteur, note, citation…" autocomplete="off">
     </label>
     <label class="tri">
@@ -39,6 +60,10 @@
         <option value="auteur">Auteur, de A à Z</option>
       </select>
     </label>
+  </div>
+  <div id="filtres" hidden>
+    <select id="etat" aria-label="Avancement"></select>
+    <select id="genre" aria-label="Catégorie"><option value="">Tous les genres</option><option>Fiction</option><option>Non-fiction</option><option value="inconnu">À classer</option></select>
   </div>
   <p id="resultats" class="discret" role="status"></p>
   <div id="liste"></div>
@@ -82,16 +107,31 @@
       <input id="f-titre" required maxlength="300" autocomplete="off" aria-describedby="erreur-titre">
     </label>
     <p id="erreur-titre" class="erreur" role="alert"></p>
-    <label class="champ">Auteur
+    <label class="champ"><span id="credit">Auteur</span>
       <input id="f-auteur" maxlength="300" autocomplete="off" list="auteurs">
     </label>
     <datalist id="auteurs"></datalist>
     <label class="champ">Support
-      <select id="support"><option>Livre</option><option>Article</option></select>
+      <select id="support"><option>Livre</option><option>Article</option><option>Film</option></select>
     </label>
-    <label class="champ">Date de fin <small> · laisse vide si tu lis encore</small>
+    <label class="champ"><span id="quand">Date de fin</span>
       <input id="f-date" type="date">
     </label>
+    <label class="champ">Catégorie
+      <select id="categorie"><option value="">À classer</option><option>Fiction</option><option>Non-fiction</option></select>
+    </label>
+    <label class="champ"><span id="edition-label">Éditeur ou ISBN</span>
+      <input id="edition" maxlength="300">
+    </label>
+    <details id="visuels">
+      <summary id="chercher-label">Couverture</summary>
+      <p class="discret" id="source"></p>
+      <button type="button" class="bouton" id="chercher">Rechercher</button>
+      <p id="message-images" role="status"></p><div id="images"></div>
+      <label class="champ">Adresse HTTPS de l’image
+        <input id="image" type="url" autocomplete="off" placeholder="https://…">
+      </label>
+    </details>
     <fieldset class="champ">
       <legend>Note sur 5</legend>
       <div class="choix-note" id="choix-note"></div>
@@ -132,7 +172,7 @@
 
 <dialog id="donnees" aria-labelledby="donnees-titre">
   <h2 id="donnees-titre">Mes données</h2>
-  <p id="ou-donnees"></p>
+  <p id="ou-donnees"></p><p class="discret">Pour trouver les visuels manquants, Ex Libris recherche les livres par titre et auteur ou ISBN sur Open Library, et les films par titre sur Cinemeta. Les images sont chargées depuis leurs hébergeurs. Les commentaires et les citations restent privés.</p>
   <form id="sync-connexion" class="bloc" novalidate>
     <h3>Synchroniser mes appareils</h3>
     <label class="champ">Adresse e-mail

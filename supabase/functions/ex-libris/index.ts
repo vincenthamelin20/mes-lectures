@@ -6,7 +6,7 @@ import { pipeline } from 'npm:@supabase/middleware@1.0.0'
 import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@1.10.0'
 import { z } from 'npm:zod@4.3.6'
 
-const LECTURE = 'id, support, titre, auteur, date_fin, note, citations, modifie'
+const LECTURE = 'id, support, titre, auteur, categorie, edition, image, date_fin, note, citations, modifie'
 const MODE_EMPLOI = `Carnet de lecture personnel, en français.
 - « Je commence tel livre » : commencer_lecture, avec le titre et le nom d'auteur corrects et complets.
 - Avant d'ajouter une note, retrouver la lecture avec lister_lectures. Si le livre est incertain, demander au lieu de deviner.
@@ -62,7 +62,7 @@ function guichet(base: any) {
 
   s.registerTool('lister_lectures', {
     title: 'Lister les lectures',
-    description: 'Liste les livres et articles du carnet, ceux en cours d’abord. À utiliser pour trouver l’identifiant d’une lecture.',
+    description: 'Liste les livres, articles et films du carnet, ceux en cours d’abord. À utiliser pour trouver l’identifiant d’une lecture.',
     inputSchema: z.object({
       recherche: z.string().max(200).optional().describe('Mots du titre ou de l’auteur'),
       etat: z.enum(['toutes', 'en_cours', 'terminees']).default('toutes'),
@@ -113,18 +113,20 @@ function guichet(base: any) {
 
   s.registerTool('commencer_lecture', {
     title: 'Commencer une lecture',
-    description: 'Crée la fiche d’un livre ou d’un article que la personne commence. Si une lecture en cours porte déjà ce titre, la renvoie sans créer de doublon.',
+    description: 'Crée la fiche d’un livre, d’un film ou d’un article que la personne commence. Si une lecture en cours porte déjà ce titre, la renvoie sans créer de doublon.',
     inputSchema: z.object({
       titre: z.string().trim().min(1).max(300),
       auteur: z.string().trim().max(300).default(''),
-      support: z.enum(['Livre', 'Article']).default('Livre'),
+      categorie: z.enum(['Fiction', 'Non-fiction', '']).default(''),
+      edition: z.string().trim().max(300).default(''),
+      support: z.enum(['Livre', 'Article', 'Film']).default('Livre'),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ titre, auteur, support }) => {
-    const existante = (await lectures()).find((l) => !l.date_fin && normal(l.titre) === normal(titre) &&
+  }, async ({ titre, auteur, support, categorie, edition }) => {
+    const existante = (await lectures()).find((l) => l.support === support && !l.date_fin && normal(l.titre) === normal(titre) &&
       (!auteur || !l.auteur || normal(l.auteur).split(' ').at(-1) === normal(auteur).split(' ').at(-1)))
     if (existante) return reponse({ cree: false, message: 'Cette lecture est déjà en cours.', lecture: existante })
-    const l = ok(await base.from('lectures').insert({ id: crypto.randomUUID(), titre, auteur, support, modifie: new Date().toISOString() }).select(LECTURE).single())
+    const l = ok(await base.from('lectures').insert({ id: crypto.randomUUID(), titre, auteur, support, categorie, edition, modifie: new Date().toISOString() }).select(LECTURE).single())
     return reponse({ cree: true, lecture: l })
   })
 

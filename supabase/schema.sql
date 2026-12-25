@@ -17,6 +17,13 @@ create table if not exists public.lectures (
   primary key (user_id, id)
 );
 
+alter table public.lectures
+  add column if not exists categorie text not null default '' check (categorie in ('','Fiction','Non-fiction')),
+  add column if not exists edition text not null default '',
+  add column if not exists image text not null default '';
+alter table public.lectures drop constraint if exists lectures_support_check;
+alter table public.lectures add constraint lectures_support_check check (support in ('Livre','Article','Film'));
+
 create table if not exists public.notes (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   id text not null,
