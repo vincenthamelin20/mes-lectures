@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Autoriser une IA – Ex Libris</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="entete"><div><div class="ex">EX LIBRIS</div><h1>Autorisation</h1></div></header>
+<main class="autorisation">
+  <p id="message" role="status">Vérification de la demande…</p>
+  <form id="connexion" class="bloc" novalidate hidden>
+    <h2>Connecte-toi d’abord</h2>
+    <label class="champ">Adresse e-mail
+      <input id="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false">
+    </label>
+    <label class="champ">Mot de passe
+      <input id="mdp" type="password" autocomplete="current-password">
+    </label>
+    <p id="erreur" class="erreur" role="alert"></p>
+    <button type="submit" class="bouton principal" id="valider">Se connecter</button>
+  </form>
+  <section id="demande" class="bloc" hidden>
+    <h2>Ouvrir ton carnet à <span id="nom"></span> ?</h2>
+    <p>Les réponses seront envoyées à <strong id="hote"></strong>.</p>
+    <p><strong>Elle pourra</strong> lire tes lectures, tes notes et tes citations, créer une lecture, ajouter des notes et des citations, et indiquer une date de fin ou une note sur 5.</p>
+    <p><strong>Elle ne pourra pas</strong> supprimer une lecture, ni modifier ou supprimer une note.</p>
+    <p class="discret">N’accepte que si tu viens toi-même d’ajouter le connecteur Ex Libris.</p>
+    <div class="rangee">
+      <button type="button" class="bouton principal" id="oui">Autoriser</button>
+      <button type="button" class="bouton" id="non">Refuser</button>
+    </div>
+  </section>
+</main>
+<script src="sync.js"></script>
+<script src="autoriser.js"></script>
+</body>
+</html>

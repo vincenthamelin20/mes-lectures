@@ -132,7 +132,7 @@
         return texte ? JSON.parse(texte) : null;
       }
       const d = await r.json().catch(() => ({}));
-      if (r.status === 404 || d.code === 'PGRST205') throw new Erreur('base', 'La base n’est pas encore préparée : le texte SQL doit être lancé dans Supabase.');
+      if (chemin.startsWith('/rest/') && (r.status === 404 || d.code === 'PGRST205')) throw new Erreur('base', 'La base n’est pas encore préparée : le texte SQL doit être lancé dans Supabase.');
       if (r.status >= 500) throw new Erreur('injoignable', 'La base ne répond pas. Tes lectures restent sur cet appareil. Si cela dure, ouvre Supabase : ton projet est peut-être en pause.');
       throw new Erreur(r.status, d.error_code || d.message || d.msg || `Erreur ${r.status}`);
     }
@@ -192,6 +192,7 @@
     }
 
     async function synchroniser() {
+      if (!outils.lire) return; // page d'autorisation : pas de carnet à synchroniser
       clearTimeout(minuterie);
       if (!session()) { etat('deconnecte'); return; }
       if (enCours) { encore = true; return; }
@@ -240,6 +241,15 @@
       if (s) await appel('/auth/v1/logout?scope=local', { methode: 'POST', entetes: { Authorization: 'Bearer ' + s.acces } }).catch(() => {});
     }
 
+    // Écran d'autorisation d'une IA (autoriser.html)
+    async function autorisation(id, action) {
+      const s = await jeton(false);
+      const chemin = '/auth/v1/oauth/authorizations/' + encodeURIComponent(id);
+      const entetes = { Authorization: 'Bearer ' + s.acces };
+      return action ? appel(chemin + '/consent', { corps: { action }, entetes }) : appel(chemin, { entetes });
+    }
+
+    if (!outils.lire) return { connecter, autorisation, connecte: () => !!session() };
     window.addEventListener('online', synchroniser);
     window.addEventListener('storage', (e) => { if (e.key === CLE_SESSION && !session()) etat('deconnecte'); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) synchroniser(); });

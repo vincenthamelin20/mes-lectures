@@ -42,6 +42,14 @@ drop policy if exists "mes notes" on public.notes;
 create policy "mes notes" on public.notes for all to authenticated
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
+-- Une IA autorisée (jeton portant un « client_id ») peut lire et ajouter, mais pas supprimer.
+drop policy if exists "les ia ne suppriment pas" on public.lectures;
+create policy "les ia ne suppriment pas" on public.lectures as restrictive for update to authenticated
+  using (true) with check ((select auth.jwt()) ->> 'client_id' is null or not supprime);
+drop policy if exists "les ia ne modifient pas les notes" on public.notes;
+create policy "les ia ne modifient pas les notes" on public.notes as restrictive for update to authenticated
+  using ((select auth.jwt()) ->> 'client_id' is null);
+
 -- Sans connexion : aucun accès. Une suppression est un marquage, d'où l'absence de droit « delete ».
 revoke all on public.lectures, public.notes from public, anon, authenticated;
 grant select, insert, update on public.lectures, public.notes to authenticated;
