@@ -120,6 +120,9 @@ h1{font-size:clamp(2rem,9vw,3rem);letter-spacing:-.045em}
 #ouvrir-donnees{border-radius:50%;width:46px;padding:0;color:var(--accent);letter-spacing:2px}
 .vide{text-align:center;padding:2rem 0;justify-items:center}
 .paysage{display:block;width:100%;border-radius:20px;margin-top:1.4rem}
+.paysage img{display:block;width:100%;height:auto;border-radius:inherit}
+.paysage img:last-child,body[data-vue=bibliotheque] .paysage img:first-child{display:none}
+body[data-vue=bibliotheque] .paysage img:last-child{display:block}
 .vide h2{font-size:1.85rem;letter-spacing:-.035em}
 .vide p{max-width:36ch;color:var(--doux);text-wrap:balance}
 .vide .rangee{display:grid;width:min(100%,21rem)}
