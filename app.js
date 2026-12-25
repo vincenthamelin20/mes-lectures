@@ -29,7 +29,7 @@
     const date = texte(b.date);
     const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(new Date(date + 'T12:00:00'));
     return {
-      id: texte(b.id), titre: b.titre.trim(), auteur: texte(b.auteur).trim(),
+      support: b.support === 'Article' ? 'Article' : 'Livre', id: texte(b.id), titre: b.titre.trim(), auteur: texte(b.auteur).trim(),
       date: dateOk ? date : '',
       note: Number.isInteger(b.note) && b.note >= 0 && b.note <= 5 ? b.note : null,
       commentaire: texte(b.commentaire),
@@ -75,10 +75,13 @@
     details.open = ouverts.has(b.id);
     details.addEventListener('toggle', () => details.open ? ouverts.add(b.id) : ouverts.delete(b.id));
     const s = element('summary');
-    s.append(element('span', 'titre', b.titre));
+    const dos = element('span', 'dos', b.titre.slice(0, 1).toUpperCase());
+    dos.setAttribute('aria-hidden', 'true');
+    dos.style.setProperty('--teinte', ['#234f47','#944a38','#374c69','#795932'][b.titre.length % 4]);
+    s.append(dos, element('span', 'titre', b.titre));
     const etoiles = element('span', 'etoiles', b.note === null ? '' : '★'.repeat(b.note) + '☆'.repeat(5 - b.note));
     if (b.note !== null) { etoiles.setAttribute('role', 'img'); etoiles.setAttribute('aria-label', `${b.note} sur 5`); }
-    s.append(etoiles, element('span', 'auteur', b.auteur || 'Auteur non renseigné'), element('span', 'date', b.date ? dateFr(b.date) : ''));
+    s.append(etoiles, element('span', 'auteur', b.auteur || 'Auteur non renseigné'), element('span', 'date', b.date ? dateFr(b.date) : b.support || 'Livre'));
     const c = element('div', 'contenu');
     if (b.commentaire) c.append(element('p', 'commentaire', b.commentaire));
     b.citations.forEach((q) => {
@@ -109,7 +112,7 @@
       const texte = normal([b.titre, b.auteur, b.commentaire, ...b.citations].join(' '));
       return mots.every((m) => texte.includes(m));
     });
-    const parDate = (a, b) => b.date.localeCompare(a.date) || compare(a.titre, b.titre);
+    const parDate = (a, b) => Number(!!a.date) - Number(!!b.date) || b.date.localeCompare(a.date) || compare(a.titre, b.titre);
     trouves.sort({
       date: parDate,
       note: (a, b) => (b.note ?? -1) - (a.note ?? -1) || parDate(a, b),
@@ -120,12 +123,12 @@
     const vide = livres.length === 0;
     $('vide').hidden = !vide;
     $('outils').hidden = $('barre').hidden = vide;
-    $('resume').textContent = vide ? 'Ton carnet de lecture' : pluriel(livres.length, 'livre');
-    $('resultats').textContent = !mots.length ? '' : trouves.length ? `${pluriel(trouves.length, 'livre')} pour cette recherche` : 'Aucun livre ne correspond. Essaie un seul mot du titre ou du nom de l’auteur.';
+    $('resume').textContent = vide ? 'Carnet personnel' : pluriel(livres.length, 'lecture');
+    $('resultats').textContent = !mots.length ? '' : trouves.length ? `${pluriel(trouves.length, 'lecture')} pour cette recherche` : 'Aucune lecture ne correspond. Essaie un seul mot du titre ou du nom de l’auteur.';
 
     const groupes = new Map();
     trouves.forEach((b) => {
-      const g = tri === 'date' ? (b.date.slice(0, 4) || 'Sans date') : '';
+      const g = tri === 'date' ? (b.date.slice(0, 4) || 'En cours') : '';
       if (!groupes.has(g)) groupes.set(g, []);
       groupes.get(g).push(b);
     });
@@ -133,7 +136,7 @@
     groupes.forEach((liste, g) => {
       if (g) {
         const entete = element('div', 'annee');
-        entete.append(element('h2', '', g), element('span', 'discret', pluriel(liste.length, 'livre')));
+        entete.append(element('h2', '', g), element('span', 'discret', pluriel(liste.length, 'lecture')));
         morceaux.push(entete);
       }
       const ul = element('ul', 'livres');
@@ -203,7 +206,7 @@
   function lireFiche() {
     const note = document.querySelector('input[name=note]:checked').value;
     return {
-      titre: $('f-titre').value.trim(), auteur: $('f-auteur').value.trim(), date: $('f-date').value,
+      support: $('support').value, titre: $('f-titre').value.trim(), auteur: $('f-auteur').value.trim(), date: $('f-date').value,
       note: note === '' ? null : Number(note), commentaire: $('f-commentaire').value.trim(),
       citations: [...document.querySelectorAll('#citations textarea')].map((t) => t.value.trim()).filter(Boolean)
     };
@@ -211,10 +214,11 @@
 
   function ouvrirFiche(b, id = null, info = '') {
     idEdite = id;
-    $('fiche-titre').textContent = id ? 'Modifier le livre' : 'Ajouter un livre';
+    $('fiche-titre').textContent = id ? 'Modifier la lecture' : 'Ajouter une lecture';
     $('fiche-info').textContent = info;
     $('fiche-info').hidden = !info;
     $('erreur-titre').textContent = '';
+    $('support').value = b.support || 'Livre';
     $('f-titre').value = b.titre; $('f-auteur').value = b.auteur; $('f-date').value = b.date;
     $('f-commentaire').value = b.commentaire;
     document.querySelector(`input[name=note][value="${b.note ?? ''}"]`).checked = true;
@@ -225,7 +229,7 @@
     $('fiche').showModal();
     $('fiche').scrollTop = 0;
   }
-  const nouveau = () => ouvrirFiche({ titre: '', auteur: '', date: aujourdhui(), note: null, commentaire: '', citations: [] });
+  const nouveau = () => ouvrirFiche({ titre: '', auteur: '', date: '', note: null, commentaire: '', citations: [] });
 
   async function quitterFiche() {
     if (JSON.stringify(lireFiche()) !== etatInitial &&
@@ -255,7 +259,7 @@
     $('fiche').close();
     if (!idEdite) $('recherche').value = '';
     afficher();
-    annoncer(idEdite ? 'Modifications enregistrées' : 'Livre ajouté');
+    annoncer(idEdite ? 'Modifications enregistrées' : 'Lecture ajoutée');
   });
 
   /* ---------- Plaud ---------- */
@@ -325,7 +329,7 @@
     if (!await livrer(`mes-lectures-${aujourdhui()}.json`, 'application/json', contenu)) return;
     try { localStorage.setItem(CLE_SAUVEGARDE, new Date().toISOString()); } catch { /* sans gravité */ }
     montrerSauvegarde();
-    $('donnees-message').textContent = `${pluriel(n, 'livre')} dans le fichier. Range-le hors de cet appareil.`;
+    $('donnees-message').textContent = `${pluriel(n, 'lecture')} dans le fichier. Range-le hors de cet appareil.`;
   };
 
   $('exporter-csv').onclick = async () => {
