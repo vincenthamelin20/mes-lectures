@@ -37,3 +37,9 @@ En cours regroupe les lectures sans date de fin. Bibliothèque conserve les lect
 Pour les livres sans visuel, la recherche automatique utilise le titre et l’auteur ou l’ISBN sur Open Library. Les films sont recherchés par titre sur Cinemeta. Les images sont chargées depuis leurs hébergeurs. Seuls les résultats exacts et uniques sont appliqués automatiquement, dans les limites des résultats retournés. La catégorie peut rester à classer. Pour corriger une image, ouvrir Modifier puis Couverture ou Affiche et choisir un résultat, ou saisir une adresse HTTPS. Les sauvegardes conservent les adresses des images. Leur affichage dépend du réseau et des fournisseurs.
 
 Les anciens carnets sont repris. Pour une nouvelle installation synchronisée, appliquer le schéma avec les champs categorie, edition et image avant de publier le client.
+
+## Onglets et dictées cinéma
+
+Les onglets sont en bas. Le bouton + suit la collection active. L’import manuel des transcriptions de lecture est dans le menu •••. Les fichiers de la page principale portent le numéro de version du cache dans leur URL. À chaque livraison, augmenter ce numéro dans index.html et sw.js en même temps.
+
+Pour une dictée de film, annoncer « Ex Libris, cinéma », le titre puis le commentaire. Préciser la réalisation ou l’année en cas d’homonymie. Le connecteur accepte Film et comprend aussi le préfixe [Cinéma AAAA] dans le titre pour les clients ayant gardé une ancienne définition des outils. Le préfixe est retiré avant enregistrement.

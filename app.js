@@ -114,6 +114,9 @@
     document.body.dataset.vue = vue;
     document.querySelectorAll('nav button').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.vue === vue)));
     document.querySelector('h1').textContent = {carnet:'Mes lectures', bibliotheque:'Bibliothèque', cinema:'Cinéma'}[vue];
+    $('nouveau').setAttribute('aria-label',film()?'Ajouter un film':'Ajouter une lecture');
+    $('tri').value='date';
+    window.scrollTo(0,0);
     $('projection').hidden = !film();
     $('etat').replaceChildren(...(film() ? ['Tous les films','À voir','Vus'] : ['Tous les états','En cours','Terminés']).map((label,i)=>new Option(label,String(i))));
     $('genre').value = $('recherche').value = '';
@@ -298,7 +301,7 @@
     s.append(dos, element('span', 'titre', b.titre));
     const etoiles = element('span', 'etoiles', b.note === null ? '' : '★'.repeat(b.note) + '☆'.repeat(5 - b.note));
     if (b.note !== null) { etoiles.setAttribute('role', 'img'); etoiles.setAttribute('aria-label', `${b.note} sur 5`); }
-    s.append(etoiles, element('span', 'auteur', b.auteur || b.support), element('span', 'date', b.date ? dateFr(b.date) : b.support || 'Livre'));
+    s.append(etoiles, element('span', 'auteur', b.auteur || b.support), element('span', 'date', b.date ? dateFr(b.date) : b.categorie || b.support || 'Livre'));
     const c = element('div', 'contenu');
     const ajouter = element('button', 'bouton principal', '＋ Ajouter une note');
     ajouter.type = 'button';
@@ -372,8 +375,8 @@
     const unite=film()?'film':'lecture';
     const detail=trouves.find(b=>b.id===selection);
     $('vide').hidden=!vide;
-    $('outils').hidden=$('barre').hidden=vide;
-    $('filtres').hidden=vide;
+    $('outils').hidden=vide || vue==='carnet';
+    $('filtres').hidden=vide || vue==='carnet';
     document.querySelector('#vide h2').textContent=film()?'Première séance':vue==='carnet' && livres.some(b=>b.support!=='Film')?'Aucune lecture en cours':'Ta première lecture';
     document.querySelector('#vide p').textContent=film()?'Garde une trace des films à voir et de tes impressions après la séance.':'Ajoute un livre ou un article. Retrouve toutes tes fiches dans la bibliothèque.';
     $('resume').textContent=pluriel(fonds.length,unite);
@@ -791,7 +794,7 @@
 
   /* ---------- Branchements ---------- */
   document.querySelectorAll('[data-action=ajouter]').forEach((b) => { b.onclick = nouveau; });
-  document.querySelectorAll('[data-action=plaud]').forEach((b) => { b.onclick = () => ouvrirPlaud(); });
+  document.querySelectorAll('[data-action=plaud]').forEach((b) => { b.onclick = () => { $('donnees').close(); ouvrirPlaud(); }; });
   document.querySelectorAll('[data-fermer]').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
   const ouvrirDonnees = () => { $('donnees-message').textContent = ''; montrerSauvegarde(); $('donnees').showModal(); };
   $('ouvrir-donnees').onclick = $('rappel').onclick = ouvrirDonnees;
@@ -802,5 +805,5 @@
   changer('carnet');
   rappelerSauvegarde();
   sync.synchroniser();
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(() => {});
 })();

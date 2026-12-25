@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="entete">
@@ -19,16 +19,13 @@
     <div class="ex">EX LIBRIS</div><h1>Mes lectures</h1>
     <p class="discret"><span id="resume"></span> · <span id="etat-sync" role="status">Sur cet appareil seulement</span></p>
   </div>
-  <button type="button" class="bouton" id="ouvrir-donnees"><span class="visuellement-cache">Mes données</span>•••</button>
+  <div class="commandes">
+  <button type="button" class="bouton principal" id="nouveau" data-action="ajouter" aria-label="Ajouter une lecture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+  <button type="button" class="bouton" id="ouvrir-donnees"><span class="visuellement-cache">Mes données</span>•••</button></div>
 </header>
 
 <button type="button" class="info rappel" id="rappel" hidden>Pense à faire une sauvegarde de ton carnet. <strong>Sauvegarder</strong></button>
 
-<nav aria-label="Collections">
-  <button data-vue="carnet" aria-pressed="true">En cours</button>
-  <button data-vue="bibliotheque" aria-pressed="false">Bibliothèque</button>
-  <button data-vue="cinema" aria-pressed="false">Cinéma</button>
-</nav>
 <main>
   <div id="projection" hidden aria-hidden="true">
     <svg viewBox="0 0 640 204" width="100%">
@@ -94,10 +91,11 @@
   </section>
 </main>
 
-<div class="barre" id="barre">
-  <button type="button" class="bouton" data-action="plaud">Dictée Plaud</button>
-  <button type="button" class="bouton principal" data-action="ajouter">＋ Ajouter</button>
-</div>
+<nav aria-label="Collections">
+  <button data-vue="carnet" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14M17 5v7l2-1.6 1.5 1.6V5"/></svg>En cours</button>
+  <button data-vue="bibliotheque" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="4" height="16" rx="1"/><rect x="8" y="4" width="4" height="16" rx="1"/><path d="m13 5 4-1 4 15-4 1zM3 16h4m1-9h4"/></svg>Bibliothèque</button>
+  <button data-vue="cinema" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10h18v9q0 2-2 2H5q-2 0-2-2zM3 10 2 6l18-4 1 4zM7 5l3 3m3-4 3 3"/><path d="m10 13 5 2.5-5 2.5z" fill="currentColor"/></svg>Cinéma</button>
+</nav>
 
 <dialog id="fiche" aria-labelledby="fiche-titre">
   <form id="formulaire" novalidate>
@@ -172,6 +170,7 @@
 
 <dialog id="donnees" aria-labelledby="donnees-titre">
   <h2 id="donnees-titre">Mes données</h2>
+  <button type="button" class="bouton" data-action="plaud">Importer une dictée de lecture</button>
   <p id="ou-donnees"></p><p class="discret">Pour trouver les visuels manquants, Ex Libris recherche les livres par titre et auteur ou ISBN sur Open Library, et les films par titre sur Cinemeta. Les images sont chargées depuis leurs hébergeurs. Les commentaires et les citations restent privés.</p>
   <form id="sync-connexion" class="bloc" novalidate>
     <h3>Synchroniser mes appareils</h3>
@@ -233,8 +232,8 @@
 
 <div id="annonce" class="annonce" role="status"></div>
 <noscript><p>Ce site a besoin de JavaScript pour fonctionner.</p></noscript>
-<script src="plaud.js"></script>
-<script src="sync.js"></script>
-<script src="app.js"></script>
+<script src="plaud.js?v=6"></script>
+<script src="sync.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

@@ -7,7 +7,8 @@ import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@1
 import { z } from 'npm:zod@4.3.6'
 
 const LECTURE = 'id, support, titre, auteur, categorie, edition, image, date_fin, note, citations, modifie'
-const MODE_EMPLOI = `Carnet de lecture personnel, en français.
+const MODE_EMPLOI = `Carnet personnel de lecture et cinéma, en français.
+- Pour un film, utiliser le support Film, le réalisateur dans auteur et l’année de sortie dans edition. Si le client ne propose pas Film, indiquer le titre sous la forme « [Cinéma 2010] Inception » ou « [Cinéma] Inception », sans support. Ne jamais confondre avec un livre homonyme.
 - « Je commence tel livre » : commencer_lecture, avec le titre et le nom d'auteur corrects et complets.
 - Avant d'ajouter une note, retrouver la lecture avec lister_lectures. Si le livre est incertain, demander au lieu de deviner.
 - Mise en forme d'une note dictée : corriger la ponctuation et les hésitations, garder les idées et le ton de la personne, ne rien inventer.
@@ -123,9 +124,19 @@ function guichet(base: any) {
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async ({ titre, auteur, support, categorie, edition }) => {
-    const existante = (await lectures()).find((l) => l.support === support && !l.date_fin && normal(l.titre) === normal(titre) &&
+    // Compatibilité avec les clients MCP dont la liste des supports est encore en cache.
+    const cinema = /^\[Cinéma(?: (\d{4}))?\]\s+(.+)$/iu.exec(titre)
+    if (cinema && support !== 'Article') {
+      support = 'Film'
+      titre = cinema[2].trim()
+      edition = edition || cinema[1] || ''
+    }
+    const candidats = (await lectures()).filter((l) => l.support === support && (!l.date_fin || support === 'Film') &&
+      (support !== 'Film' || !edition || !l.edition || edition === l.edition) && normal(l.titre) === normal(titre) &&
       (!auteur || !l.auteur || normal(l.auteur).split(' ').at(-1) === normal(auteur).split(' ').at(-1)))
-    if (existante) return reponse({ cree: false, message: 'Cette lecture est déjà en cours.', lecture: existante })
+    if (candidats.length > 1) return refus('Plusieurs fiches correspondent. Préciser le titre, la réalisation ou l’année.')
+    const existante = candidats[0]
+    if (existante) return reponse({ cree: false, message: 'Cette fiche existe déjà.', lecture: existante })
     const l = ok(await base.from('lectures').insert({ id: crypto.randomUUID(), titre, auteur, support, categorie, edition, modifie: new Date().toISOString() }).select(LECTURE).single())
     return reponse({ cree: true, lecture: l })
   })
