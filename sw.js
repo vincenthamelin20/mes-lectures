@@ -1,7 +1,7 @@
 // Permet d'ouvrir le site sans connexion. Réseau d'abord, copie locale en secours.
 const PREFIXE = 'mes-lectures-';
-const CACHE = PREFIXE + 'v2';
-const FICHIERS = ['./', 'index.html', 'style.css', 'plaud.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = PREFIXE + 'v3';
+const FICHIERS = ['./', 'index.html', 'style.css', 'plaud.js', 'sync.js', 'app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
 });
