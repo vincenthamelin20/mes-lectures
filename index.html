@@ -26,7 +26,7 @@
   <div class="outils" id="outils">
     <label class="recherche">
       <span class="visuellement-cache">Rechercher un livre</span>
-      <input type="search" id="recherche" placeholder="Titre, auteur, commentaire, citation…" autocomplete="off">
+      <input type="search" id="recherche" placeholder="Titre, auteur, note, citation…" autocomplete="off">
     </label>
     <label class="tri">
       <span class="visuellement-cache">Trier par</span>
@@ -94,8 +94,11 @@
       <legend>Note sur 5</legend>
       <div class="choix-note" id="choix-note"></div>
     </fieldset>
-    <label class="champ">Notes et observations
-      <textarea id="f-commentaire" rows="5"></textarea>
+    <label class="champ">Nouvelle note (facultatif)
+      <textarea id="f-commentaire" rows="3"></textarea>
+    </label>
+    <label class="champ">Page (facultatif)
+      <input id="f-page" inputmode="numeric" maxlength="10" placeholder="Ex. 142">
     </label>
     <fieldset class="champ">
       <legend>Citations</legend>
@@ -130,7 +133,7 @@
 
 <dialog id="donnees" aria-labelledby="donnees-titre">
   <h2 id="donnees-titre">Mes données</h2>
-  <p>Tes lectures sont enregistrés <strong>uniquement dans ce navigateur, sur cet appareil</strong>. Si tu effaces les données du navigateur ou perds l’appareil, seule une sauvegarde permet de les retrouver.</p>
+  <p>Tes lectures sont enregistrées <strong>uniquement dans ce navigateur, sur cet appareil</strong>. Si tu effaces les données du navigateur ou perds l’appareil, seule une sauvegarde permet de les retrouver.</p>
   <p id="derniere-sauvegarde" class="info"></p>
   <div class="pile">
     <button type="button" class="bouton principal" id="exporter-json">Exporter une sauvegarde complète</button>
