@@ -110,3 +110,45 @@ fieldset { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   background: var(--encre); color: var(--fond); pointer-events: none;
 }
 .annonce:empty { display: none; }
+
+/* Ex libris */
+:root {
+ --fond:#f7f5ef; --papier:#fffefa; --encre:#182f2b; --accent:#205649;
+ --trait:#deded3; --doux:#616c65; --bord:#cccfc5; --surligneur:#f4e3ba;
+ --livre: "Iowan Old Style",Georgia,"Times New Roman",serif;
+}
+@media(prefers-color-scheme:dark){
+ :root {--fond:#141d1b;--papier:#202e2a;--encre:#faf1dc;--accent:#a1dbbf;--trait:#364741;--bord:#50655d;--doux:#bac8bf;--surligneur:#5a4822}
+}
+body{max-width:45rem;padding-top:max(2rem,env(safe-area-inset-top))}
+.ex{font:600 .68rem system-ui;letter-spacing:.24em;color:var(--accent);margin-bottom:.5rem}
+h1{font-size:clamp(2rem,9vw,3rem);letter-spacing:-.045em}
+#resume{margin-top:.35rem}
+#ouvrir-donnees{border-radius:50%;width:46px;padding:0;color:var(--accent);letter-spacing:2px}
+.vide{text-align:center;padding:2rem 0;justify-items:center}
+.paysage{width:100%;border-radius:22px;margin-bottom:1.2rem}
+.vide h2{font-size:1.85rem;letter-spacing:-.035em}
+.vide p{max-width:36ch;color:var(--doux);text-wrap:balance}
+.vide .rangee{display:grid;width:min(100%,21rem)}
+.bouton{border-radius:30px;font-size:.94rem;min-height:48px}
+.vide .bouton:not(.principal){background:none;border:none;color:var(--accent)}
+dialog,.livres{border-radius:20px;box-shadow:0 6px 26px #14271c09}
+input:not([type=radio]):not([type=file]),select,textarea,.choix-note span{border-radius:13px;min-width:0}
+summary{grid-template-columns:44px minmax(0,1fr) auto;gap:.2rem .8rem;align-items:center;padding:1.1rem .85rem}
+.dos{grid-row:1/3;display:grid;place-items:center;height:62px;background:linear-gradient(90deg,#0003,transparent 9%,#fff2 10%,transparent 14%),var(--teinte);color:#ffebbe;font:italic 24px Georgia,serif;border-radius:3px 6px 6px 3px;box-shadow:1px 3px 5px #0002,inset 0 -3px #0002}
+.auteur,.date,.etoiles{font-size:.84rem}
+.annee h2{font-size:1.65rem;letter-spacing:-.03em}
+.barre{background:color-mix(in srgb,var(--fond) 86%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+@media(max-width:420px){
+ .barre .bouton{padding:.4rem;font-size:.88rem}
+ .tri,.recherche{flex:1 1 100%;min-width:0}
+ summary{grid-template-columns:44px minmax(0,1fr)}
+ .dos{grid-row:1/5}
+ .auteur{grid-row:2;grid-column:2}
+ .date{text-align:left}
+ .etoiles:empty{display:none}
+}
+.entree{border-left:2px solid var(--trait);padding-left:.9rem;min-width:0}
+.entree .discret{font-size:.8rem;margin-bottom:.3rem}
+.contenu{grid-template-columns:minmax(0,1fr)}
+#fiche-titre{overflow-wrap:anywhere}
