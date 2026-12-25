@@ -22,6 +22,10 @@ Dis par exemple :
 
 Exporte ou copie ensuite la transcription depuis Plaud, puis colle-la dans *Dictée Plaud*. Dicte un livre par enregistrement.
 
+## Parler à son carnet
+
+Une fois le connecteur *Ex Libris* ajouté dans Claude, on peut dire « Je commence Anna Karénine de Tolstoï », dicter une note ou poser une question sur ses lectures. L'IA peut lire et ajouter, jamais supprimer.
+
 ## Pour les assistants
 
 Les consignes communes à Claude et à ChatGPT sont dans [AGENTS.md](AGENTS.md).
