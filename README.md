@@ -24,7 +24,11 @@ Exporte ou copie ensuite la transcription depuis Plaud, puis colle-la dans *Dict
 
 ## Parler à son carnet
 
-Une fois le connecteur *Ex Libris* ajouté dans Claude, on peut dire « Je commence Anna Karénine de Tolstoï », dicter une note ou poser une question sur ses lectures. L'IA peut lire et ajouter, jamais supprimer.
+Une fois le connecteur *Ex Libris* ajouté dans Claude, on peut dire « Je commence Anna Karénine de Tolstoï », dicter une note ou poser une question sur ses lectures. L'IA peut lire, ajouter et corriger les informations bibliographiques ou les couvertures, jamais supprimer une fiche ni réécrire une note.
+
+Après redéploiement de la fonction `ex-libris` et actualisation du connecteur MCP, les commandes `modifier_lecture` et `modifier_couverture` sont disponibles. La commande `commencer_lecture` accepte aussi une adresse HTTPS de couverture et un ISBN vérifié. L’ISBN est enregistré à la fin du champ édition, séparé par ` · `, comme le fait déjà le site. L’assistant doit vérifier la couverture de l’édition exacte avant de la renseigner, ou demander une précision si nécessaire. Le serveur ne télécharge pas les images et n’envoie pas les notes à un catalogue externe.
+
+Les tests du guichet MCP requièrent Node.js 22.13 ou une version plus récente : `node --test tests/*.test.js`.
 
 ## Pour les assistants
 
