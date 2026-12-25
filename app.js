@@ -33,6 +33,9 @@
       date: dateOk ? date : '',
       note: Number.isInteger(b.note) && b.note >= 0 && b.note <= 5 ? b.note : null,
       commentaire: texte(b.commentaire),
+      journal: (Array.isArray(b.journal) ? b.journal : [])
+        .filter(n => n && texte(n.id) && texte(n.texte).trim() && !isNaN(Date.parse(texte(n.date))))
+        .map(n => ({id: n.id, texte: n.texte, page: texte(n.page), date: n.date})),
       citations: Array.isArray(b.citations) ? b.citations.filter((c) => typeof c === 'string' && c.trim()) : [],
       modifie: isNaN(Date.parse(texte(b.modifie))) ? '' : b.modifie
     };
@@ -69,6 +72,11 @@
   /* ---------- Liste ---------- */
   const ouverts = new Set();
 
+  function horodatage(n) {
+    return new Date(n.date).toLocaleString('fr-FR', {dateStyle:'medium', timeStyle:'short'})
+      + (n.page ? ' · p. ' + n.page : '');
+  }
+
   function carte(b) {
     const li = element('li');
     const details = element('details');
@@ -83,13 +91,27 @@
     if (b.note !== null) { etoiles.setAttribute('role', 'img'); etoiles.setAttribute('aria-label', `${b.note} sur 5`); }
     s.append(etoiles, element('span', 'auteur', b.auteur || 'Auteur non renseigné'), element('span', 'date', b.date ? dateFr(b.date) : b.support || 'Livre'));
     const c = element('div', 'contenu');
-    if (b.commentaire) c.append(element('p', 'commentaire', b.commentaire));
+    const ajouter = element('button', 'bouton principal', '＋ Ajouter une note');
+    ajouter.type = 'button';
+    ajouter.onclick = () => {
+      ouvrirFiche(b, b.id);
+      $('fiche-titre').textContent = b.titre;
+      $('f-commentaire').focus();
+      $('f-commentaire').scrollIntoView({block:'center'});
+    };
+    c.append(ajouter);
+    for (const n of b.journal) {
+      const entree = element('article', 'entree');
+      entree.append(element('p', 'discret', horodatage(n)), element('p', 'commentaire', n.texte));
+      c.append(entree);
+    }
+    if (b.commentaire) c.append(element('p', 'discret', 'Note antérieure · sans date'), element('p', 'commentaire', b.commentaire));
     b.citations.forEach((q) => {
       const bq = element('blockquote');
       bq.append(element('span', '', `« ${q} »`));
       c.append(bq);
     });
-    if (!b.commentaire && !b.citations.length) c.append(element('p', 'discret', 'Pas encore de commentaire ni de citation.'));
+    if (!b.journal.length && !b.commentaire && !b.citations.length) c.append(element('p', 'discret', 'Pas encore de note ni de citation.'));
     const r = element('div', 'rangee');
     const modifier = element('button', 'bouton', 'Modifier');
     const supprimer = element('button', 'bouton danger', 'Supprimer');
@@ -109,7 +131,7 @@
     const mots = normal($('recherche').value).split(/\s+/).filter(Boolean);
     const tri = $('tri').value;
     const trouves = livres.filter((b) => {
-      const texte = normal([b.titre, b.auteur, b.commentaire, ...b.citations].join(' '));
+      const texte = normal([b.titre, b.auteur, b.commentaire, ...b.journal.map(n => n.texte + ' ' + n.page), ...b.citations].join(' '));
       return mots.every((m) => texte.includes(m));
     });
     const parDate = (a, b) => Number(!!a.date) - Number(!!b.date) || b.date.localeCompare(a.date) || compare(a.titre, b.titre);
@@ -170,7 +192,7 @@
   $('confirmation-non').onclick = () => $('confirmation').close('');
 
   async function supprimerLivre(b) {
-    if (!await confirmer(`Supprimer « ${b.titre} » ?`, 'Le commentaire et les citations seront aussi effacés.', 'Supprimer', 'Garder')) return;
+    if (!await confirmer(`Supprimer « ${b.titre} » ?`, 'Les notes et les citations seront aussi effacés.', 'Supprimer', 'Garder')) return;
     if (!ecrire(livres.filter((x) => x.id !== b.id))) { annoncer(ECHEC); return; }
     afficher();
     annoncer('Livre supprimé');
@@ -207,7 +229,7 @@
     const note = document.querySelector('input[name=note]:checked').value;
     return {
       support: $('support').value, titre: $('f-titre').value.trim(), auteur: $('f-auteur').value.trim(), date: $('f-date').value,
-      note: note === '' ? null : Number(note), commentaire: $('f-commentaire').value.trim(),
+      note: note === '' ? null : Number(note), entree: $('f-commentaire').value.trim(), page: $('f-page').value.trim(),
       citations: [...document.querySelectorAll('#citations textarea')].map((t) => t.value.trim()).filter(Boolean)
     };
   }
@@ -220,7 +242,8 @@
     $('erreur-titre').textContent = '';
     $('support').value = b.support || 'Livre';
     $('f-titre').value = b.titre; $('f-auteur').value = b.auteur; $('f-date').value = b.date;
-    $('f-commentaire').value = b.commentaire;
+    $('f-commentaire').value = id ? '' : b.commentaire;
+    $('f-page').value = '';
     document.querySelector(`input[name=note][value="${b.note ?? ''}"]`).checked = true;
     $('citations').replaceChildren();
     b.citations.forEach((c) => ajouterCitation(c));
@@ -248,7 +271,23 @@
       return;
     }
     const id = idEdite || nouvelId();
-    const complet = { id, ...b, modifie: new Date().toISOString() };
+    const {entree, page, ...fiche} = b;
+    if (page && !entree) {
+      $('f-commentaire').setCustomValidity('Ajoute une note pour cette page.');
+      $('f-commentaire').reportValidity();
+      $('f-commentaire').setCustomValidity('');
+      return;
+    }
+    const avant = livres.find(x => x.id === id);
+    if (idEdite && !avant) {
+      $('erreur-titre').textContent = 'Cette fiche a été supprimée. Copie ton texte avant de fermer.';
+      $('erreur-titre').scrollIntoView();
+      return;
+    }
+    const journal = [...(avant?.journal || [])];
+    const modifie = new Date().toISOString();
+    if (entree) journal.unshift({id: nouvelId(), texte: entree, date: modifie, page});
+    const complet = {id, ...fiche, journal, commentaire: avant?.commentaire || '', modifie};
     const existe = livres.some((x) => x.id === id);
     if (!ecrire(existe ? livres.map((x) => x.id === id ? complet : x) : [...livres, complet])) {
       $('erreur-titre').textContent = ECHEC;
@@ -336,8 +375,8 @@
     if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucun livre à exporter.'; return; }
     // L'apostrophe empêche Excel d'exécuter un texte comme une formule.
     const cellule = (v) => `"${String(v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
-    const lignes = [['Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Commentaire', 'Citations'],
-      ...livres.map((b) => [b.titre, b.auteur, b.date, b.note ?? '', b.commentaire, b.citations.join('\n\n')])];
+    const lignes = [['Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Notes', 'Citations'],
+      ...livres.map((b) => [b.titre, b.auteur, b.date, b.note ?? '', [...b.journal.map(n => horodatage(n) + ' — ' + n.texte), b.commentaire].filter(Boolean).join('\n\n'), b.citations.join('\n\n')])];
     if (await livrer(`mes-lectures-${aujourdhui()}.csv`, 'text/csv', '\uFEFF' + lignes.map((l) => l.map(cellule).join(';')).join('\r\n'))) {
       $('donnees-message').textContent = 'Tableau exporté. Il sert à la lecture : pour restaurer tes livres, il faut la sauvegarde complète.';
     }
@@ -365,8 +404,16 @@
       if (!b) { refuses++; return; }
       const i = liste.findIndex((x) => b.id ? x.id === b.id : empreinte(x) === empreinte(b));
       if (i < 0) { liste.push({ ...b, id: b.id || nouvelId(), modifie: b.modifie || new Date().toISOString() }); ajoutes++; }
-      else if (b.id && Date.parse(b.modifie) > (Date.parse(liste[i].modifie) || 0)) { liste[i] = b; maj++; }
-      else inchanges++;
+      else {
+        const actuel = liste[i];
+        const recent = b.id && Date.parse(b.modifie) > (Date.parse(actuel.modifie) || 0);
+        const notes = new Map(actuel.journal.map(n => [n.id, n]));
+        for (const n of b.journal) if (!notes.has(n.id)) notes.set(n.id, n);
+        if (!recent && notes.size === actuel.journal.length) { inchanges++; return; }
+        const journal = [...notes.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+        liste[i] = {...(recent ? b : actuel), journal};
+        maj++;
+      }
     });
     if (!ecrire(liste)) { $('donnees-message').textContent = ECHEC; return; }
     afficher();
