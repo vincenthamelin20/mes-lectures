@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mes lectures</title>
 <meta name="description" content="Carnet de lecture personnel : livres, notes, commentaires et citations.">
-<meta name="theme-color" content="#e9edf1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141a24" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f5ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141d1b" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-title" content="Mes lectures">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -16,10 +16,10 @@
 <body>
 <header class="entete">
   <div>
-    <h1>Mes lectures</h1>
+    <div class="ex">EX LIBRIS</div><h1>Mes lectures</h1>
     <p id="resume" class="discret"></p>
   </div>
-  <button type="button" class="bouton" id="ouvrir-donnees">Mes données</button>
+  <button type="button" class="bouton" id="ouvrir-donnees"><span class="visuellement-cache">Mes données</span>•••</button>
 </header>
 
 <main>
@@ -41,10 +41,27 @@
   <p id="resultats" class="discret" role="status"></p>
   <div id="liste"></div>
   <section id="vide" class="vide" hidden>
-    <h2>Quel livre viens-tu de finir ?</h2>
-    <p>Ajoute-le à la main, ou pars d’une dictée enregistrée avec ton Plaud.</p>
+    <svg viewBox="0 0 640 290" aria-hidden="true" class="paysage">
+    <defs>
+      <filter id="grain"><feTurbulence baseFrequency=".6" numOctaves="3" stitchTiles="stitch"/></filter>
+      <path id="pin" d="M0 0l-3 15 2-1-6 12 4-2-8 15 5-2-9 16 6-2-9 17 7-3-10 15 19-4v12h4V76l18 4-9-15 7 3-10-18 7 3-9-16 5 2-8-15 4 2-6-12 2 1z"/>
+    </defs>
+    <rect width="640" height="290" fill="#ede5cf"/>
+    <circle cx="376" cy="89" r="52" fill="#c56c46"/>
+    <path fill="#b3bbab" d="M0 140L115 65l32 19 41-15 78 54 44-21 73 37 81-49 22 5 81-50 73 66v110H0Z"/>
+    <path fill="#839d92" d="M0 48Q103 65 193 129L260 144 353 172 489 121 640 73V220H0Z"/>
+    <path fill="#486f66" d="M0 105Q112 119 188 164L336 191 640 97V225H0Z"/>
+    <path fill="#ced3bf" d="M0 189H640V290H0Z"/>
+    <path fill="none" stroke="#fff4ce" stroke-width="3" d="M346 192h59m-72 6h50m-29 7h65m-83 8h55m-20 8h65m-141 9h97m-58 11h81m-108 12h74"/>
+    <path fill="none" stroke="#304941" stroke-width="2" d="M225 63q12-2 17 6 6-10 17-11m14-20q7-1 12 4 4-7 11-7m-23 44q6 0 10 5 5-7 13-7"/>
+    <g fill="#234e45"><path d="M640 139L395 202l245 17Z M0 134L264 223 0 250Z"/><use href="#pin" transform="translate(0 69) scale(0.90)"/><use href="#pin" transform="translate(8 87) scale(0.72)"/><use href="#pin" transform="translate(16 86) scale(0.75)"/><use href="#pin" transform="translate(24 84) scale(0.82)"/><use href="#pin" transform="translate(32 122) scale(0.38)"/><use href="#pin" transform="translate(40 107) scale(0.60)"/><use href="#pin" transform="translate(48 98) scale(0.74)"/><use href="#pin" transform="translate(56 104) scale(0.69)"/><use href="#pin" transform="translate(64 122) scale(0.50)"/><use href="#pin" transform="translate(72 144) scale(0.27)"/><use href="#pin" transform="translate(80 137) scale(0.38)"/><use href="#pin" transform="translate(88 118) scale(0.64)"/><use href="#pin" transform="translate(96 157) scale(0.20)"/><use href="#pin" transform="translate(104 152) scale(0.29)"/><use href="#pin" transform="translate(112 135) scale(0.53)"/><use href="#pin" transform="translate(120 156) scale(0.31)"/><use href="#pin" transform="translate(128 167) scale(0.20)"/><use href="#pin" transform="translate(136 167) scale(0.23)"/><use href="#pin" transform="translate(144 155) scale(0.40)"/><use href="#pin" transform="translate(152 174) scale(0.20)"/><use href="#pin" transform="translate(160 176) scale(0.21)"/><use href="#pin" transform="translate(168 175) scale(0.25)"/><use href="#pin" transform="translate(176 176) scale(0.27)"/><use href="#pin" transform="translate(184 186) scale(0.18)"/><use href="#pin" transform="translate(192 197) scale(0.08)"/><use href="#pin" transform="translate(200 193) scale(0.15)"/><use href="#pin" transform="translate(208 204) scale(0.06)"/><use href="#pin" transform="translate(216 206) scale(0.05)"/><use href="#pin" transform="translate(480 174) scale(0.15)"/><use href="#pin" transform="translate(488 159) scale(0.31)"/><use href="#pin" transform="translate(496 166) scale(0.20)"/><use href="#pin" transform="translate(504 151) scale(0.36)"/><use href="#pin" transform="translate(512 163) scale(0.19)"/><use href="#pin" transform="translate(520 162) scale(0.18)"/><use href="#pin" transform="translate(528 162) scale(0.15)"/><use href="#pin" transform="translate(536 135) scale(0.45)"/><use href="#pin" transform="translate(544 126) scale(0.55)"/><use href="#pin" transform="translate(552 147) scale(0.27)"/><use href="#pin" transform="translate(560 143) scale(0.29)"/><use href="#pin" transform="translate(568 150) scale(0.19)"/><use href="#pin" transform="translate(576 119) scale(0.54)"/><use href="#pin" transform="translate(584 131) scale(0.37)"/><use href="#pin" transform="translate(592 136) scale(0.28)"/><use href="#pin" transform="translate(600 107) scale(0.61)"/><use href="#pin" transform="translate(608 106) scale(0.60)"/><use href="#pin" transform="translate(616 111) scale(0.52)"/><use href="#pin" transform="translate(624 124) scale(0.34)"/><use href="#pin" transform="translate(632 93) scale(0.69)"/></g>
+    <g fill="#122f2b"><path d="M0 202Q175 281 333 290H0ZM640 195L357 290H640Z"/><use href="#pin" transform="translate(4 84) scale(1.74)"/><use href="#pin" transform="translate(34 127) scale(1.33)"/><use href="#pin" transform="translate(61 176) scale(0.86)"/><use href="#pin" transform="translate(97 160) scale(1.18)"/><use href="#pin" transform="translate(135 211) scale(0.72)"/><use href="#pin" transform="translate(166 252) scale(0.33)"/><use href="#pin" transform="translate(520 186) scale(0.96)"/><use href="#pin" transform="translate(561 161) scale(1.10)"/><use href="#pin" transform="translate(598 143) scale(1.17)"/><use href="#pin" transform="translate(630 139) scale(1.10)"/></g>
+    <rect width="640" height="290" filter="url(#grain)" opacity=".21"/>
+    </svg>
+    <h2>Ta première lecture</h2>
+    <p>Commence par un livre ou un article. Tu pourras y revenir au fil de tes lectures.</p>
     <div class="rangee">
-      <button type="button" class="bouton principal" data-action="ajouter">Ajouter un livre</button>
+      <button type="button" class="bouton principal" data-action="ajouter">Ajouter une lecture</button>
       <button type="button" class="bouton" data-action="plaud">Importer une dictée Plaud</button>
     </div>
   </section>
@@ -52,12 +69,12 @@
 
 <div class="barre" id="barre">
   <button type="button" class="bouton" data-action="plaud">Dictée Plaud</button>
-  <button type="button" class="bouton principal" data-action="ajouter">Ajouter un livre</button>
+  <button type="button" class="bouton principal" data-action="ajouter">＋ Ajouter</button>
 </div>
 
 <dialog id="fiche" aria-labelledby="fiche-titre">
   <form id="formulaire" novalidate>
-    <h2 id="fiche-titre">Ajouter un livre</h2>
+    <h2 id="fiche-titre">Ajouter une lecture</h2>
     <p id="fiche-info" class="info" hidden></p>
     <label class="champ">Titre
       <input id="f-titre" required maxlength="300" autocomplete="off" aria-describedby="erreur-titre">
@@ -67,14 +84,17 @@
       <input id="f-auteur" maxlength="300" autocomplete="off" list="auteurs">
     </label>
     <datalist id="auteurs"></datalist>
-    <label class="champ">Date de fin
+    <label class="champ">Support
+      <select id="support"><option>Livre</option><option>Article</option></select>
+    </label>
+    <label class="champ">Date de fin <small> · laisse vide si tu lis encore</small>
       <input id="f-date" type="date">
     </label>
     <fieldset class="champ">
       <legend>Note sur 5</legend>
       <div class="choix-note" id="choix-note"></div>
     </fieldset>
-    <label class="champ">Commentaire
+    <label class="champ">Notes et observations
       <textarea id="f-commentaire" rows="5"></textarea>
     </label>
     <fieldset class="champ">
@@ -93,7 +113,10 @@
   <h2 id="plaud-titre">Importer une dictée Plaud</h2>
   <p>Dans Plaud, exporte ou copie la transcription, puis colle-la ici. Tu vérifieras la fiche avant de l’enregistrer.</p>
   <label class="champ">Texte de la transcription
-    <textarea id="plaud-texte" rows="8" placeholder="Titre : L’Étranger. Auteur : Albert Camus. Date de fin : 12 mars 2026. Note : 4 sur 5. Commentaire : … Citation : …"></textarea>
+    <textarea id="plaud-texte" rows="8" placeholder="Titre : L’Étranger. Auteur : Albert Camus. Support
+      <select id="support"><option>Livre</option><option>Article</option></select>
+    </label>
+    <label class="champ">Date de fin <small> · laisse vide si tu lis encore</small> : 12 mars 2026. Note : 4 sur 5. Commentaire : … Citation : …"></textarea>
   </label>
   <label class="champ">Ou choisis le fichier texte exporté (TXT ou Markdown)
     <input type="file" id="plaud-fichier" accept=".txt,.md,text/plain,text/markdown">
@@ -107,7 +130,7 @@
 
 <dialog id="donnees" aria-labelledby="donnees-titre">
   <h2 id="donnees-titre">Mes données</h2>
-  <p>Tes livres sont enregistrés <strong>uniquement dans ce navigateur, sur cet appareil</strong>. Si tu effaces les données du navigateur ou perds l’appareil, seule une sauvegarde permet de les retrouver.</p>
+  <p>Tes lectures sont enregistrés <strong>uniquement dans ce navigateur, sur cet appareil</strong>. Si tu effaces les données du navigateur ou perds l’appareil, seule une sauvegarde permet de les retrouver.</p>
   <p id="derniere-sauvegarde" class="info"></p>
   <div class="pile">
     <button type="button" class="bouton principal" id="exporter-json">Exporter une sauvegarde complète</button>
