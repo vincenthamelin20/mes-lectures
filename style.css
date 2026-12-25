@@ -148,3 +148,7 @@ summary{grid-template-columns:44px minmax(0,1fr) auto;gap:.2rem .8rem;align-item
  .date{text-align:left}
  .etoiles:empty{display:none}
 }
+.entree{border-left:2px solid var(--trait);padding-left:.9rem;min-width:0}
+.entree .discret{font-size:.8rem;margin-bottom:.3rem}
+.contenu{grid-template-columns:minmax(0,1fr)}
+#fiche-titre{overflow-wrap:anywhere}
