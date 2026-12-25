@@ -218,3 +218,16 @@ nav button[aria-pressed=true]{color:var(--accent);font-weight:750}
 nav button[aria-pressed=true] svg{stroke-width:2.1;background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:1rem;box-sizing:content-box;padding:2px 15px;margin:-2px 0}
 .annonce{z-index:6}
 @media(max-width:359px){.entete h1{font-size:1.65rem}nav button{font-size:.69rem}}
+
+/* Le cercle privé */
+.verrou > :not(#accueil, noscript){display:none!important}
+#accueil{max-width:26rem;margin:auto;display:grid;gap:1rem}
+#accueil img{display:block;width:100%;height:auto;border-radius:20px}
+#accueil h1{font:600 clamp(1.9rem,8vw,2.6rem)/1.12 var(--livre)}
+#accueil a{color:var(--accent)}
+#connexions summary{display:flex;justify-content:space-between;font-weight:600;padding:.5rem 0}
+#connexions summary::after{content:'＋'}
+#connexions[open] summary::after{content:'−'}
+#connexions > * + *,#inviter,#voix{margin-top:.7rem}
+#connexions input,#inviter input{width:100%;min-width:0}
+#inviter{grid-template-columns:minmax(0,1fr)}

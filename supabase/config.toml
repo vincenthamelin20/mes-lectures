@@ -1,0 +1,3 @@
+[functions.cercle]
+# L'invité n'a pas encore de compte. Le code à usage unique authentifie la demande.
+verify_jwt = false

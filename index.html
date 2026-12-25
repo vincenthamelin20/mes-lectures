@@ -11,9 +11,23 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
-<body>
+<body class="verrou">
+<section id="accueil" hidden aria-labelledby="titre-accueil">
+  <div class="ex">EX LIBRIS · CERCLE PRIVÉ</div>
+  <img src="icons/cabinet.webp" width="960" height="480" alt="">
+  <h1 id="titre-accueil">Bienvenue</h1>
+  <p id="intro">Retrouve tes livres, tes films et tes notes sur tous tes appareils.</p>
+  <form id="entree" class="pile">
+    <label class="champ">Adresse e-mail<input id="identifiant" type="email" required autocomplete="username" autocapitalize="none"></label>
+    <label class="champ"><span id="libelle-secret">Mot de passe</span><input id="secret" type="password" required autocomplete="current-password"></label>
+    <p id="erreur-entree" role="alert" class="erreur"></p>
+    <button class="bouton principal" id="entrer">Se connecter</button>
+  </form>
+  <p class="discret" id="conditions">Première visite ? Ouvre le lien privé reçu de la personne qui t’invite.</p>
+  <a id="retour" href="./" hidden>Revenir à mon carnet</a>
+</section>
 <header class="entete">
   <div>
     <div class="ex">EX LIBRIS</div><h1>Mes lectures</h1>
@@ -124,6 +138,8 @@
     <label class="champ">Nouvelle note (facultatif)
       <textarea id="f-commentaire" rows="3"></textarea>
     </label>
+    <button type="button" id="dicter" class="bouton">Dicter une note</button>
+    <p id="voix" class="discret" role="status">Sur iPhone, tu peux aussi toucher le micro du clavier. Relis avant d’enregistrer.</p>
     <label class="champ">Page (facultatif)
       <input id="f-page" inputmode="numeric" maxlength="10" placeholder="Ex. 142">
     </label>
@@ -178,6 +194,26 @@
       <button type="button" class="bouton" id="sync-quitter">Se déconnecter</button>
     </div>
   </div>
+  <section class="bloc" id="invitations" hidden>
+    <h3>Inviter un proche</h3>
+    <p>Envoie toi-même le lien uniquement à cette adresse e-mail. Il valide cette adresse et fonctionne une seule fois pendant sept jours.</p>
+    <form class="pile" id="inviter">
+      <label class="champ">Adresse de ton invité<input id="destinataire" type="email" required autocomplete="off"></label>
+      <div class="rangee"><button class="bouton principal">Créer le lien</button>
+        <button class="bouton" value="annuler">Révoquer le lien</button></div>
+      <input aria-label="Lien privé" id="lien" readonly hidden>
+      <button type="button" class="bouton" id="copier-lien" hidden>Copier le lien</button>
+      <p role="status" id="invitation-etat"></p>
+    </form>
+  </section>
+  <details class="bloc" id="connexions" hidden>
+    <summary>Mes connexions</summary>
+    <p>Dans ChatGPT ou Claude, ajoute un connecteur MCP personnalisé avec cette adresse et choisis OAuth. La disponibilité dépend de ton offre.</p>
+    <input id="serveur" aria-label="Adresse MCP" value="https://ffnnrxisivorzogsgzft.supabase.co/functions/v1/ex-libris" readonly>
+    <button type="button" class="bouton" id="copier-serveur">Copier l’adresse</button>
+    <p>Autorise uniquement ton propre compte. L’assistant pourra lire ton carnet, créer des fiches et ajouter des notes. Plaud est facultatif et se connecte séparément dans ton assistant.</p>
+    <h3>Accès accordés</h3><div id="acces" role="status"></div>
+  </details>
   <p id="sync-detail" class="discret" role="status"></p>
   <h3>Sauvegarde</h3>
   <p id="derniere-sauvegarde" class="info"></p>
@@ -219,8 +255,9 @@
 
 <div id="annonce" class="annonce" role="status"></div>
 <noscript><p>Ce site a besoin de JavaScript pour fonctionner.</p></noscript>
-<script src="plaud.js?v=9"></script>
-<script src="sync.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="plaud.js?v=10"></script>
+<script src="sync.js?v=10"></script>
+<script src="cercle.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
