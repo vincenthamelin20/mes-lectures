@@ -11,3 +11,5 @@ Carnet de lecture personnel, en français, pour une personne qui débute avec Gi
 - **Affichage** : textes utilisateur insérés avec `textContent`, jamais `innerHTML`. Vérifier à 320 px de large, en clair et en sombre.
 - **Vérification** : `node --test tests/*.test.js`.
 - **Méthode** : une branche et une pull request par changement, expliquée en français courant. Ne jamais travailler à deux assistants sur la même branche.
+
+- **Regards IA** : utiliser exclusivement `ajouter_retour_ia` pour les analyses, jamais `ajouter_note`. Le préfixe d’identifiant réservé `ref:retour-ia:<origine>:` distingue les retours du journal personnel sans changer le schéma. Les révisions sont append-only ; ne pas réécrire les notes privées. Ne faire des recherches publiques qu’à partir de l’identité de l’œuvre.

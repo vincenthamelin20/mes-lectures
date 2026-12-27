@@ -82,3 +82,29 @@ test('Création avec ISBN et image, sans doublon pour une lecture en cours', asy
   assert.equal(lire(await outils.commencer_lecture(args)).cree, false)
   assert.equal((await outils.commencer_lecture({ ...args, support: 'Film' })).isError, true)
 })
+
+test('Regards IA : ajout append-only, provenance et séparation des notes personnelles', async () => {
+  const base = baseFictive(), nouvelle = base.from.bind(base)
+  const notes = [{ id: 'ref:plaud-1', lecture_id: 'livre', texte: 'Mon avis', date: '2026-12-25T10:00:00Z', page: '' }]
+  base.from = table => {
+    if (table !== 'notes') return nouvelle(table)
+    let id
+    return {
+      insert(n) { if (notes.some(x => x.id === n.id)) return { error: { code: '23505' } }; notes.push(n); return { error: null } },
+      select() { return this }, eq(k, v) { if (k === 'lecture_id') id = v; return this },
+      order() { return this }, limit() { return { data: notes.filter(x => x.lecture_id === id) } },
+    }
+  }
+  const outils = guichet(base).outils
+  const args = { lecture_id: 'livre', origine: 'chatgpt', revision: 'v1', texte: 'Contexte et réception' }
+  assert.equal(lire(await outils.ajouter_retour_ia(args)).ajoutee, true)
+  assert.equal(lire(await outils.ajouter_retour_ia(args)).ajoutee, false)
+  assert.equal(lire(await outils.ajouter_retour_ia({ ...args, origine: 'claude' })).ajoutee, true)
+  assert.equal(lire(await outils.ajouter_retour_ia({ ...args, revision: 'v2' })).ajoutee, true)
+  const fiche = lire(await outils.lire_lecture({ lecture_id: 'livre' }))
+  assert.equal(fiche.notes.length, 1)
+  assert.equal(fiche.notes[0].texte, 'Mon avis')
+  assert.deepEqual(fiche.retours_ia.map(x => x.origine), ['chatgpt', 'claude', 'chatgpt'])
+  assert.equal((await outils.ajouter_retour_ia({ ...args, lecture_id: 'absent' })).isError, true)
+  assert.equal((await outils.ajouter_note({ lecture_id: 'livre', texte: 'Non', reference: 'retour-ia:chatgpt:abc' })).isError, true)
+})
