@@ -13,3 +13,5 @@ Carnet de lecture personnel, en français, pour une personne qui débute avec Gi
 - **Méthode** : une branche et une pull request par changement, expliquée en français courant. Ne jamais travailler à deux assistants sur la même branche.
 
 - **Regards IA** : utiliser exclusivement `ajouter_retour_ia` pour les analyses, jamais `ajouter_note`. Le préfixe d’identifiant réservé `ref:retour-ia:<origine>:` distingue les retours du journal personnel sans changer le schéma. Les révisions sont append-only ; ne pas réécrire les notes privées. Ne faire des recherches publiques qu’à partir de l’identité de l’œuvre.
+
+- **Synthèse personnelle** : après fin d’un livre/film, utiliser `ajouter_synthese_personnelle` avec `revision_synthese` retournée par `lire_lecture`. Reformuler fidèlement le journal personnel, sans compléter les opinions de la personne ni intégrer les regards IA. Le préfixe `ref:synthese-personnelle:` distingue la synthèse. Conserver les sources intactes et les révisions antérieures.
