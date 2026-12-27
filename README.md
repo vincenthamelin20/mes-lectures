@@ -59,3 +59,13 @@ Chaque membre utilise son propre navigateur personnel. Les copies hors ligne res
 Dans **••• → Mes connexions**, copier l’adresse du serveur MCP pour configurer son assistant compatible OAuth. Vérifier le compte affiché à l’autorisation. La révocation coupe le renouvellement des accès, mais un jeton déjà émis peut rester valable jusqu’à son expiration. Les automatisations Plaud sont individuelles.
 
 Pour dicter, ouvrir une fiche puis **Ajouter une note → Dicter une note**. Si la reconnaissance du navigateur est indisponible, utiliser la dictée du clavier. Relire puis enregistrer.
+
+## Regards IA
+
+Chaque livre ou film possède une rubrique distincte du journal personnel. Les assistants autorisés utilisent `ajouter_retour_ia` avec leur provenance (chatgpt ou claude), une référence de révision stable et une analyse structurée : contexte et date originale, réception critique, analyse, échanges attestés, réponses aux questions et sources publiques. Les notes personnelles ne sont jamais réécrites. Pour une œuvre en cours, éviter les révélations. Les recherches externes utilisent uniquement les informations publiques sur l’œuvre, jamais les notes privées.
+
+Les regards sont conservés dans le journal technique avec un identifiant réservé `ref:retour-ia:`, sans migration ni changement des règles d’accès. Les nouvelles versions les affichent et les exportent séparément ; les anciennes les présentent parmi les notes datées. Redéployer la fonction `ex-libris` et actualiser la définition des outils dans ChatGPT et Claude. L’outil `lire_lecture` renvoie `notes` (personnelles) et `retours_ia` (analyses). L’enrichissement des fiches existantes est une opération distincte, effectuée par un assistant autorisé.
+
+## Ma synthèse personnelle
+
+Après la fin d'un livre ou le visionnage d'un film, l'assistant peut rédiger une synthèse fidèle à partir des notes personnelles et de l'ancien commentaire. Les opinions de l'IA restent dans Regards IA. Les notes d'origine restent intactes, la synthèse est modifiable dans le site et ses versions antérieures sont conservées. `lire_lecture` renvoie `revision_synthese` (empreinte des notes) et `syntheses_personnelles` ; transmettre cette révision à `ajouter_synthese_personnelle` pour enregistrer une seule synthèse par contenu source. En cas de changement, relire la fiche. Aucune migration nécessaire.

@@ -295,6 +295,10 @@
   window.addEventListener('online',enrichir);
   document.addEventListener('close',()=>setTimeout(enrichir,500),true);
 
+  // Le préfixe réservé de l'identifiant conserve la provenance, même hors connexion.
+  const origineIA = (n) => ({chatgpt: 'ChatGPT', claude: 'Claude'}[/^ref:retour-ia:(chatgpt|claude):/.exec(n.id)?.[1]] || '');
+  const estSynthese = (n) => n.id.startsWith('ref:synthese-personnelle:');
+  const estPersonnelle = (n) => !origineIA(n) && !estSynthese(n);
   function carte(b) {
     const li = element('li');
     const details = element('details');
@@ -326,7 +330,7 @@
       annoncer(etat(maj));
     };
     c.append(terminer);
-    for (const n of b.journal) {
+    for (const n of b.journal.filter(estPersonnelle)) {
       const entree = element('article', 'entree');
       entree.append(element('p', 'discret', horodatage(n)), element('p', 'commentaire', n.texte), actionsNote(b, n));
       c.append(entree);
@@ -341,7 +345,39 @@
       bq.append(element('span', '', `« ${q} »`));
       c.append(bq);
     });
-    if (!b.journal.length && !b.commentaire && !b.citations.length) c.append(element('p', 'discret', 'Pas encore de note ni de citation.'));
+    if (!b.journal.some(estPersonnelle) && !b.commentaire && !b.citations.length) c.append(element('p', 'discret', 'Pas encore de note ni de citation.'));
+    if (b.support !== 'Article' && (b.date || b.journal.some(estSynthese))) {
+      const section = element('section', 'synthese-personnelle');
+      section.append(element('h3', '', 'Ma synthèse personnelle'), element('p', 'discret', 'Mes réflexions, mises en forme avec l’aide de l’IA.'));
+      const syntheses = b.journal.filter(estSynthese).slice().sort((a, z) => Date.parse(z.date) - Date.parse(a.date));
+      const afficherSynthese = n => {
+        const entree = element('article', 'entree');
+        entree.append(element('p', 'discret', horodatage(n)), element('p', 'commentaire', n.texte), actionsNote(b, n));
+        return entree;
+      };
+      if (!syntheses.length) section.append(element('p','discret','Aucune synthèse rédigée.'));
+      else section.append(afficherSynthese(syntheses[0]));
+      if (syntheses.length > 1) {
+        const historique = element('details', 'historique-synthese');
+        historique.append(element('summary', '', 'Versions précédentes'));
+        for (const n of syntheses.slice(1)) historique.append(afficherSynthese(n));
+        section.append(historique);
+      }
+      c.append(section);
+    }
+    if (b.support !== 'Article') {
+      const section = element('section', 'regards-ia');
+      section.append(element('h3', '', 'Regards IA'));
+      const retours = b.journal.filter(n => origineIA(n));
+      if (!retours.length) section.append(element('p', 'discret', 'Aucune analyse IA ajoutée.'));
+      for (const n of retours) {
+        const entree = element('article', 'entree retour-ia');
+        entree.append(element('p', 'origine-ia', origineIA(n)),
+          element('p', 'discret', horodatage(n)), element('p', 'commentaire', n.texte), actionsNote(b, n));
+        section.append(entree);
+      }
+      c.append(section);
+    }
     const r = element('div', 'rangee');
     const modifier = element('button', 'bouton', 'Modifier');
     const supprimer = element('button', 'bouton danger', 'Supprimer');
@@ -468,7 +504,7 @@
     noteEditee = { livre: b.id, note: n?.id ?? null, texte: n ? n.texte : b.commentaire, page: n?.page ?? '' };
     $('n-texte').value = noteEditee.texte;
     $('n-page').value = noteEditee.page;
-    $('n-page').closest('label').hidden = !n || b.support==='Film';
+    $('n-page').closest('label').hidden = !n || !estPersonnelle(n) || b.support==='Film';
     $('n-erreur').textContent = '';
     $('edition-note').showModal();
   }
@@ -749,8 +785,8 @@
     if (!livres.length) { $('donnees-message').textContent = 'Il n’y a encore aucune fiche à exporter.'; return; }
     // L'apostrophe empêche Excel d'exécuter un texte comme une formule.
     const cellule = (v) => `"${String(v).replace(/^(?=[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`;
-    const lignes = [['Support','Catégorie','Édition ou année','Image', 'Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Notes', 'Citations'],
-      ...livres.map((b) => [b.support,b.categorie,b.edition,b.image, b.titre, b.auteur, b.date, b.note ?? '', [...b.journal.map(n => horodatage(n) + ' — ' + n.texte), b.commentaire].filter(Boolean).join('\n\n'), b.citations.join('\n\n')])];
+    const lignes = [['Support','Catégorie','Édition ou année','Image', 'Titre', 'Auteur', 'Date de fin', 'Note sur 5', 'Notes', 'Citations', 'Regards IA', 'Synthèse personnelle'],
+      ...livres.map((b) => [b.support,b.categorie,b.edition,b.image, b.titre, b.auteur, b.date, b.note ?? '', [...b.journal.filter(estPersonnelle).map(n => horodatage(n) + ' — ' + n.texte), b.commentaire].filter(Boolean).join('\n\n'), b.citations.join('\n\n'), b.journal.filter(n => origineIA(n)).map(n => origineIA(n) + ' · ' + horodatage(n) + ' — ' + n.texte).join('\n\n'), b.journal.filter(estSynthese).map(n => horodatage(n) + ' — ' + n.texte).join('\n\n')])];
     if (await livrer(`mes-lectures-${aujourdhui()}.csv`, 'text/csv', '\uFEFF' + lignes.map((l) => l.map(cellule).join(';')).join('\r\n'))) {
       $('donnees-message').textContent = 'Tableau exporté. Il sert à la lecture : pour restaurer tes fiches, il faut la sauvegarde complète.';
     }

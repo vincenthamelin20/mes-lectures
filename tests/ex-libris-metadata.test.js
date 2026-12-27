@@ -14,7 +14,7 @@ class McpServer {
   constructor() { this.outils = {} }
   registerTool(nom, definition, handler) { this.outils[nom] = handler }
 }
-const contexte = { z: schema, McpServer, URL, crypto, console }
+const contexte = { z: schema, McpServer, URL, crypto, TextEncoder, console }
 vm.createContext(contexte)
 vm.runInContext(stripTypeScriptTypes(source) + '\nthis.api = { guichet, isbnValide, isbnNormal, editionAvecISBN, urlImageSure };', contexte)
 const { guichet, isbnValide, isbnNormal, editionAvecISBN, urlImageSure } = contexte.api
@@ -81,4 +81,61 @@ test('Création avec ISBN et image, sans doublon pour une lecture en cours', asy
   assert.equal(r.lecture.image, args.image)
   assert.equal(lire(await outils.commencer_lecture(args)).cree, false)
   assert.equal((await outils.commencer_lecture({ ...args, support: 'Film' })).isError, true)
+})
+
+test('Regards IA : ajout append-only, provenance et séparation des notes personnelles', async () => {
+  const base = baseFictive(), nouvelle = base.from.bind(base)
+  const notes = [{ id: 'ref:plaud-1', lecture_id: 'livre', texte: 'Mon avis', date: '2026-12-25T10:00:00Z', page: '' }]
+  base.from = table => {
+    if (table !== 'notes') return nouvelle(table)
+    let id
+    return {
+      insert(n) { if (notes.some(x => x.id === n.id)) return { error: { code: '23505' } }; notes.push(n); return { error: null } },
+      select() { return this }, eq(k, v) { if (k === 'lecture_id') id = v; return this },
+      order() { return this }, limit() { return { data: notes.filter(x => x.lecture_id === id) } },
+    }
+  }
+  const outils = guichet(base).outils
+  const args = { lecture_id: 'livre', origine: 'chatgpt', revision: 'v1', texte: 'Contexte et réception' }
+  assert.equal(lire(await outils.ajouter_retour_ia(args)).ajoutee, true)
+  assert.equal(lire(await outils.ajouter_retour_ia(args)).ajoutee, false)
+  assert.equal(lire(await outils.ajouter_retour_ia({ ...args, origine: 'claude' })).ajoutee, true)
+  assert.equal(lire(await outils.ajouter_retour_ia({ ...args, revision: 'v2' })).ajoutee, true)
+  const fiche = lire(await outils.lire_lecture({ lecture_id: 'livre' }))
+  assert.equal(fiche.notes.length, 1)
+  assert.equal(fiche.notes[0].texte, 'Mon avis')
+  assert.deepEqual(fiche.retours_ia.map(x => x.origine), ['chatgpt', 'claude', 'chatgpt'])
+  assert.equal((await outils.ajouter_retour_ia({ ...args, lecture_id: 'absent' })).isError, true)
+  assert.equal((await outils.ajouter_note({ lecture_id: 'livre', texte: 'Non', reference: 'retour-ia:chatgpt:abc' })).isError, true)
+})
+
+test('Synthèse : uniquement après achèvement, une révision par ensemble de notes', async () => {
+  const base = baseFictive(), nouvelle = base.from.bind(base)
+  const notes = [{ id: 'ref:plaud-test', lecture_id: 'livre', texte: 'Mon observation', date: '2026-12-25T10:00:00Z', page: '' }]
+  base.from = table => {
+    if (table !== 'notes') return nouvelle(table)
+    return {
+      insert(n) { if (notes.some(x => x.id === n.id)) return { error: { code: '23505' } }; notes.push(n); return { error: null } },
+      select() { return this }, eq() { return this }, order() { return this }, limit() { return { data: notes } },
+    }
+  }
+  const outils = guichet(base).outils
+  const fiche = lire(await outils.lire_lecture({ lecture_id: 'livre' }))
+  const args = { lecture_id: 'livre', revision: fiche.revision_synthese, texte: 'Observation reformulée' }
+  assert.equal(lire(await outils.ajouter_synthese_personnelle(args)).ajoutee, true)
+  assert.equal(lire(await outils.ajouter_synthese_personnelle(args)).ajoutee, false)
+  const relu = lire(await outils.lire_lecture({ lecture_id: 'livre' }))
+  assert.equal(relu.notes.length, 1)
+  assert.equal(relu.notes[0].texte, 'Mon observation')
+  assert.equal(relu.syntheses_personnelles.length, 1)
+  assert.equal(relu.revision_synthese, args.revision)
+  notes[0].texte = 'Observation complétée'
+  assert.equal((await outils.ajouter_synthese_personnelle(args)).isError, true)
+  const nouvelleFiche = lire(await outils.lire_lecture({ lecture_id: 'livre' }))
+  assert.notEqual(nouvelleFiche.revision_synthese, args.revision)
+  assert.equal(lire(await outils.ajouter_synthese_personnelle({ ...args, revision: nouvelleFiche.revision_synthese })).ajoutee, true)
+  base.lignes[0].date_fin = null
+  const enCours = lire(await outils.lire_lecture({ lecture_id: 'livre' }))
+  assert.equal(enCours.revision_synthese, null)
+  assert.equal((await outils.ajouter_synthese_personnelle(args)).isError, true)
 })
